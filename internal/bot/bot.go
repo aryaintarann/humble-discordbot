@@ -88,7 +88,18 @@ func (b *bot) fetch(ctx context.Context) gameapi.Status {
 
 // Sent every tick, not only on change: a gateway reconnect drops the presence.
 func (b *bot) updatePresence(ctx context.Context) {
-	if err := b.s.UpdateCustomStatus(presence.Line(b.fetch(ctx))); err != nil {
+	st := b.fetch(ctx)
+	status := "online"
+	if !st.Online {
+		status = "dnd" // red dot on the bot's avatar
+	}
+	err := b.s.UpdateStatusComplex(discordgo.UpdateStatusData{
+		Status: status,
+		Activities: []*discordgo.Activity{{
+			Name: "Custom Status", Type: discordgo.ActivityTypeCustom, State: presence.Line(st),
+		}},
+	})
+	if err != nil {
 		log.Printf("presence: %v", err)
 	}
 }

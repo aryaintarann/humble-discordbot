@@ -9,7 +9,7 @@ import (
 
 func Line(s gameapi.Status) string {
 	if !s.Online {
-		return "Server offline"
+		return "🔴 Offline"
 	}
-	return fmt.Sprintf("[%d/%d] on Humble Roleplay", s.Players, s.MaxPlayers)
+	return fmt.Sprintf("🟢 Online • %d/%d players", s.Players, s.MaxPlayers)
 }

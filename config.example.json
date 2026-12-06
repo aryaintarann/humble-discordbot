@@ -1,0 +1,12 @@
+{
+  "server_url": "http://YOUR_SERVER_IP:50512",
+  "connect_url": "https://cfx.re/join/xxxxxx",
+  "guild_id": "000000000000000000",
+  "panel_channel_id": "000000000000000000",
+  "admin_role_ids": ["000000000000000000"],
+  "destinations": [
+    {"label": "Pengumuman", "channel_id": "000000000000000000"},
+    {"label": "Event", "channel_id": "000000000000000000"}
+  ],
+  "poll_seconds": 45
+}

@@ -114,7 +114,7 @@ func (b *bot) updateStatusMessage(ctx context.Context) {
 	if ch == "" || msg == "" {
 		return
 	}
-	e, comps := statusembed.Build(b.fetch(ctx), b.cfg.ConnectURL, time.Now())
+	e, comps := statusembed.Build(b.fetch(ctx), b.cfg.Connects, time.Now())
 	if comps == nil {
 		comps = []discordgo.MessageComponent{}
 	}
@@ -197,7 +197,7 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		done := func(text string) {
 			_, _ = s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Content: &text})
 		}
-		e, comps := statusembed.Build(b.fetch(context.Background()), b.cfg.ConnectURL, time.Now())
+		e, comps := statusembed.Build(b.fetch(context.Background()), b.cfg.Connects, time.Now())
 		oldCh, oldMsg := b.st.StatusMessage()
 		if _, err := b.postStatus(i.ChannelID, e, comps); err != nil {
 			done("Gagal memasang status: " + err.Error())

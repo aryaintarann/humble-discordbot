@@ -1,7 +1,10 @@
 {
   "server_url": "http://YOUR_SERVER_IP:50512",
   "logo_url": "https://example.com/logo.png",
-  "connect_url": "https://cfx.re/join/xxxxxx",
+  "connects": [
+    {"label": "Server 1", "url": "https://cfx.re/join/xxxxxx"},
+    {"label": "Server 2", "url": "https://cfx.re/join/yyyyyy"}
+  ],
   "guild_id": "000000000000000000",
   "panel_channel_id": "000000000000000000",
   "admin_role_ids": ["000000000000000000"],

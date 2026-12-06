@@ -7,6 +7,7 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
+	"humblebot/internal/config"
 	"humblebot/internal/gameapi"
 )
 
@@ -15,12 +16,12 @@ const (
 	colourOffline = 0xE74C3C
 )
 
-// Build returns the embed and its components. With no connectURL there is no
-// button, because Discord rejects a link button with an empty URL.
-func Build(s gameapi.Status, connectURL string, now time.Time) (*discordgo.MessageEmbed, []discordgo.MessageComponent) {
-	status, colour := "Offline", colourOffline
+// Build returns the embed and its components. Links with an empty label or URL
+// are skipped, because Discord rejects such link buttons.
+func Build(s gameapi.Status, links []config.Link, now time.Time) (*discordgo.MessageEmbed, []discordgo.MessageComponent) {
+	status, colour := "🔴 Offline", colourOffline
 	if s.Online {
-		status, colour = "Online", colourOnline
+		status, colour = "🟢 Online", colourOnline
 	}
 	e := &discordgo.MessageEmbed{
 		Title: "Humble Roleplay",
@@ -32,10 +33,14 @@ func Build(s gameapi.Status, connectURL string, now time.Time) (*discordgo.Messa
 		Footer:    &discordgo.MessageEmbedFooter{Text: "Diperbarui"},
 		Timestamp: now.UTC().Format(time.RFC3339),
 	}
-	if connectURL == "" {
+	var btns []discordgo.MessageComponent
+	for _, l := range links {
+		if l.Label != "" && l.URL != "" {
+			btns = append(btns, discordgo.Button{Label: l.Label, Style: discordgo.LinkButton, URL: l.URL})
+		}
+	}
+	if len(btns) == 0 {
 		return e, nil
 	}
-	return e, []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
-		discordgo.Button{Label: "Connect", Style: discordgo.LinkButton, URL: connectURL},
-	}}}
+	return e, []discordgo.MessageComponent{discordgo.ActionsRow{Components: btns}}
 }

@@ -9,7 +9,14 @@ import (
 	"strings"
 )
 
+// Link is one Connect button on the status panel.
+type Link struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
 type Config struct {
+	Connects       []Link        `json:"connects"`
 	ServerURL      string        `json:"server_url"`
 	LogoURL        string        `json:"logo_url"`
 	ConnectURL     string        `json:"connect_url"`
@@ -33,6 +40,12 @@ func Load(path string) (Config, error) {
 	}
 	if c.LogoURL != "" && !strings.HasPrefix(c.LogoURL, "https://") {
 		return c, errors.New("config: logo_url must start with https://")
+	}
+	if len(c.Connects) == 0 && c.ConnectURL != "" { // old single-button config
+		c.Connects = []Link{{Label: "Connect", URL: c.ConnectURL}}
+	}
+	if len(c.Connects) > 5 {
+		return c, errors.New("config: at most 5 connects (Discord button row limit)")
 	}
 	if c.PollSeconds <= 0 {
 		c.PollSeconds = 45

@@ -173,16 +173,24 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		if len(d.Options) == 0 || d.Options[0].Name != "add" {
 			return
 		}
+		// The game-server check can take up to 5 s, Discord only waits 3 s: acknowledge first.
+		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseDeferredChannelMessageWithSource,
+			Data: &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral},
+		})
+		done := func(text string) {
+			_, _ = s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Content: &text})
+		}
 		e, comps := statusembed.Build(b.fetch(context.Background()), b.cfg.ConnectURL, time.Now())
 		oldCh, oldMsg := b.st.StatusMessage()
 		if _, err := b.postStatus(i.ChannelID, e, comps); err != nil {
-			ephemeral(s, i, "Gagal memasang status: "+err.Error())
+			done("Gagal memasang status: " + err.Error())
 			return
 		}
 		if oldMsg != "" {
 			_ = s.ChannelMessageDelete(oldCh, oldMsg) // best effort: drop the previous copy
 		}
-		ephemeral(s, i, "Pesan status terpasang dan akan diperbarui tiap menit.")
+		done("Pesan status terpasang dan akan diperbarui tiap menit.")
 	case "panel":
 		target := b.cfg.PanelChannelID
 		if target == "" {

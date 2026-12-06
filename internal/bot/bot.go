@@ -141,13 +141,10 @@ func ephemeral(s *discordgo.Session, i *discordgo.InteractionCreate, text string
 	})
 }
 
+// allowedDest accepts only channels of our own guild, so a forged ID cannot reach another server.
 func (b *bot) allowedDest(channelID string) bool {
-	for _, d := range b.cfg.Destinations {
-		if d.ChannelID == channelID {
-			return true
-		}
-	}
-	return false
+	ch, err := b.s.Channel(channelID)
+	return err == nil && ch.GuildID == b.cfg.GuildID
 }
 
 func (b *bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
@@ -214,17 +211,14 @@ func (b *bot) onComponent(s *discordgo.Session, i *discordgo.InteractionCreate) 
 	d := i.MessageComponentData()
 	switch d.CustomID {
 	case btnOpen:
-		opts := make([]discordgo.SelectMenuOption, 0, len(b.cfg.Destinations))
-		for _, dest := range b.cfg.Destinations {
-			opts = append(opts, discordgo.SelectMenuOption{Label: dest.Label, Value: dest.ChannelID})
-		}
 		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 			Type: discordgo.InteractionResponseChannelMessageWithSource,
 			Data: &discordgo.InteractionResponseData{
 				Content: "Pilih channel tujuan:",
 				Flags:   discordgo.MessageFlagsEphemeral,
 				Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
-					discordgo.SelectMenu{MenuType: discordgo.StringSelectMenu, CustomID: selDest, Placeholder: "Tujuan", Options: opts},
+					discordgo.SelectMenu{MenuType: discordgo.ChannelSelectMenu, CustomID: selDest, Placeholder: "Pilih channel",
+						ChannelTypes: []discordgo.ChannelType{discordgo.ChannelTypeGuildText, discordgo.ChannelTypeGuildNews}},
 				}}},
 			},
 		})

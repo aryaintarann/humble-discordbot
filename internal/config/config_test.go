@@ -16,7 +16,7 @@ func write(t *testing.T, body string) string {
 }
 
 func TestLoadDefaultsPoll(t *testing.T) {
-	p := write(t, `{"server_url":"http://1.2.3.4:50512","guild_id":"1","destinations":[{"label":"A","channel_id":"2"}]}`)
+	p := write(t, `{"server_url":"http://1.2.3.4:50512","guild_id":"1"}`)
 	c, err := Load(p)
 	if err != nil {
 		t.Fatal(err)
@@ -26,28 +26,9 @@ func TestLoadDefaultsPoll(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsEmptyDestinations(t *testing.T) {
-	p := write(t, `{"server_url":"http://1.2.3.4:50512","guild_id":"1","destinations":[]}`)
-	if _, err := Load(p); err == nil {
-		t.Fatal("expected error for empty destinations")
-	}
-}
-
 func TestLoadRejectsMissingServerURL(t *testing.T) {
-	p := write(t, `{"guild_id":"1","destinations":[{"label":"A","channel_id":"2"}]}`)
+	p := write(t, `{"guild_id":"1"}`)
 	if _, err := Load(p); err == nil {
 		t.Fatal("expected error for missing server_url")
-	}
-}
-
-func TestLoadRejectsTooManyDestinations(t *testing.T) {
-	dest := `{"label":"A","channel_id":"2"}`
-	list := dest
-	for i := 0; i < 25; i++ { // 26 total, Discord select menus hold at most 25
-		list += "," + dest
-	}
-	p := write(t, `{"server_url":"http://1.2.3.4:50512","guild_id":"1","destinations":[`+list+`]}`)
-	if _, err := Load(p); err == nil {
-		t.Fatal("expected error for more than 25 destinations")
 	}
 }

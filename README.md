@@ -18,7 +18,7 @@ Bot Discord ringan (Go) untuk Humble Roleplay:
 ```
 git clone <repo> && cd humble-bot
 cp .env.example .env                  # isi DISCORD_TOKEN
-mkdir data && cp config.example.json data/config.json   # isi server_url, guild_id, admin_role_ids, destinations
+mkdir data && cp config.example.json data/config.json   # isi server_url, guild_id, admin_role_ids
 sudo chown -R 65532:65532 data        # container jalan sebagai non-root
 chmod 600 .env
 docker compose up -d --build
@@ -31,7 +31,7 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 
 1. Jalankan `/panel` di channel admin, lalu `/status add` di channel status.
 2. Admin klik **Kirim pengumuman**, pilih tujuan, isi form.
-3. Tujuan baru: tambah ke `destinations` di `config.json` (maksimal 25), lalu `docker compose restart`.
+3. Tujuan dipilih langsung dari daftar channel Discord, tanpa setup di config.
 
 Hanya role di `admin_role_ids` yang bisa memakai semua fitur di atas.
 

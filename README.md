@@ -32,6 +32,7 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 1. Jalankan `/panel` di channel admin, lalu `/status add` di channel status.
 2. Admin klik **Kirim pengumuman**, pilih tujuan, isi form.
 3. Tujuan dipilih langsung dari daftar channel Discord, tanpa setup di config.
+4. Template: isi kolom **Simpan sebagai template** di form untuk menyimpan pengumuman (judul, isi, warna, gambar, channel). Lain kali pilih template di menu setelah klik **Kirim pengumuman**, form terisi otomatis dan bisa diedit. Nama yang sama menimpa template lama. Hapus dengan `/template hapus nama:<nama>`. Maksimal 25, tersimpan di `data/state.json`.
 
 Hanya role di `admin_role_ids` yang bisa memakai semua fitur di atas.
 

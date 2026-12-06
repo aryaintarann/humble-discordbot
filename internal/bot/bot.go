@@ -23,6 +23,7 @@ import (
 const (
 	btnOpen     = "relay_open"
 	selDest     = "relay_dest"
+	selTpl      = "relay_tpl"
 	modalPrefix = "relay_modal:"
 	embedEvery  = 60 * time.Second
 )
@@ -127,6 +128,11 @@ func (b *bot) onReady(s *discordgo.Session, r *discordgo.Ready) {
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "add", Description: "Pasang pesan status permanen di channel ini"},
 		}},
 		{Name: "panel", Description: "Pasang panel kirim pengumuman"},
+		{Name: "template", Description: "Kelola template pengumuman", Options: []*discordgo.ApplicationCommandOption{
+			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "hapus", Description: "Hapus template", Options: []*discordgo.ApplicationCommandOption{
+				{Type: discordgo.ApplicationCommandOptionString, Name: "nama", Description: "Nama template", Required: true},
+			}},
+		}},
 	}
 	if _, err := s.ApplicationCommandBulkOverwrite(r.User.ID, b.cfg.GuildID, cmds); err != nil {
 		log.Printf("register commands: %v", err)
@@ -188,6 +194,20 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			_ = s.ChannelMessageDelete(oldCh, oldMsg) // best effort: drop the previous copy
 		}
 		done("Pesan status terpasang dan akan diperbarui tiap menit.")
+	case "template":
+		if len(d.Options) == 0 || d.Options[0].Name != "hapus" || len(d.Options[0].Options) == 0 {
+			return
+		}
+		name := strings.TrimSpace(d.Options[0].Options[0].StringValue())
+		ok, err := b.st.DeleteTemplate(name)
+		switch {
+		case err != nil:
+			ephemeral(s, i, "Gagal menghapus: "+err.Error())
+		case !ok:
+			ephemeral(s, i, "Template tidak ditemukan (nama harus persis sama).")
+		default:
+			ephemeral(s, i, "Template dihapus.")
+		}
 	case "panel":
 		target := b.cfg.PanelChannelID
 		if target == "" {
@@ -211,40 +231,62 @@ func (b *bot) onComponent(s *discordgo.Session, i *discordgo.InteractionCreate) 
 	d := i.MessageComponentData()
 	switch d.CustomID {
 	case btnOpen:
+		rows := []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+			discordgo.SelectMenu{MenuType: discordgo.ChannelSelectMenu, CustomID: selDest, Placeholder: "Pilih channel tujuan",
+				ChannelTypes: []discordgo.ChannelType{discordgo.ChannelTypeGuildText, discordgo.ChannelTypeGuildNews}},
+		}}}
+		if tpls := b.st.Templates(); len(tpls) > 0 {
+			opts := make([]discordgo.SelectMenuOption, len(tpls))
+			for n, t := range tpls {
+				opts[n] = discordgo.SelectMenuOption{Label: t.Name, Value: t.Name}
+			}
+			rows = append(rows, discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+				discordgo.SelectMenu{MenuType: discordgo.StringSelectMenu, CustomID: selTpl, Placeholder: "...atau pakai template", Options: opts},
+			}})
+		}
 		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 			Type: discordgo.InteractionResponseChannelMessageWithSource,
-			Data: &discordgo.InteractionResponseData{
-				Content: "Pilih channel tujuan:",
-				Flags:   discordgo.MessageFlagsEphemeral,
-				Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
-					discordgo.SelectMenu{MenuType: discordgo.ChannelSelectMenu, CustomID: selDest, Placeholder: "Pilih channel",
-						ChannelTypes: []discordgo.ChannelType{discordgo.ChannelTypeGuildText, discordgo.ChannelTypeGuildNews}},
-				}}},
-			},
+			Data: &discordgo.InteractionResponseData{Content: "Pilih channel tujuan, atau pilih template:", Flags: discordgo.MessageFlagsEphemeral, Components: rows},
 		})
 	case selDest:
 		if len(d.Values) != 1 || !b.allowedDest(d.Values[0]) {
 			ephemeral(s, i, "Tujuan tidak valid.")
 			return
 		}
-		input := func(id, label string, style discordgo.TextInputStyle, required bool, max int) discordgo.MessageComponent {
-			return discordgo.ActionsRow{Components: []discordgo.MessageComponent{
-				discordgo.TextInput{CustomID: id, Label: label, Style: style, Required: required, MaxLength: max},
-			}}
+		showModal(s, i, d.Values[0], store.Template{})
+	case selTpl:
+		if len(d.Values) == 1 {
+			for _, t := range b.st.Templates() {
+				if t.Name == d.Values[0] {
+					showModal(s, i, t.ChannelID, t)
+					return
+				}
+			}
 		}
-		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-			Type: discordgo.InteractionResponseModal,
-			Data: &discordgo.InteractionResponseData{
-				CustomID: modalPrefix + d.Values[0], Title: "Kirim pengumuman",
-				Components: []discordgo.MessageComponent{
-					input("title", "Judul", discordgo.TextInputShort, true, 256),
-					input("body", "Isi pesan", discordgo.TextInputParagraph, true, 4000),
-					input("colour", "Warna (#RRGGBB, opsional)", discordgo.TextInputShort, false, 7),
-					input("image", "Link gambar https (opsional)", discordgo.TextInputShort, false, 500),
-				},
-			},
-		})
+		ephemeral(s, i, "Template tidak ditemukan.")
 	}
+}
+
+// showModal opens the announcement form; t pre-fills it (empty for a blank form).
+func showModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string, t store.Template) {
+	input := func(id, label string, style discordgo.TextInputStyle, required bool, max int, value string) discordgo.MessageComponent {
+		return discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+			discordgo.TextInput{CustomID: id, Label: label, Style: style, Required: required, MaxLength: max, Value: value},
+		}}
+	}
+	_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseModal,
+		Data: &discordgo.InteractionResponseData{
+			CustomID: modalPrefix + dest, Title: "Kirim pengumuman",
+			Components: []discordgo.MessageComponent{
+				input("title", "Judul", discordgo.TextInputShort, true, 256, t.Title),
+				input("body", "Isi pesan", discordgo.TextInputParagraph, true, 4000, t.Body),
+				input("colour", "Warna (#RRGGBB, opsional)", discordgo.TextInputShort, false, 7, t.Colour),
+				input("image", "Link gambar https (opsional)", discordgo.TextInputShort, false, 500, t.Image),
+				input("tpl", "Simpan sebagai template (nama, opsional)", discordgo.TextInputShort, false, 100, ""),
+			},
+		},
+	})
 }
 
 func modalValues(d discordgo.ModalSubmitInteractionData) map[string]string {
@@ -284,5 +326,14 @@ func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		ephemeral(s, i, "Gagal mengirim (cek izin bot di channel tujuan): "+err.Error())
 		return
 	}
-	ephemeral(s, i, "Terkirim ke <#"+dest+">.")
+	msg := "Terkirim ke <#" + dest + ">."
+	if name := strings.TrimSpace(v["tpl"]); name != "" {
+		t := store.Template{Name: name, ChannelID: dest, Title: v["title"], Body: v["body"], Colour: v["colour"], Image: v["image"]}
+		if err := b.st.SaveTemplate(t); err != nil {
+			msg += " Template gagal disimpan: " + err.Error()
+		} else {
+			msg += ` Template "` + name + `" disimpan.`
+		}
+	}
+	ephemeral(s, i, msg)
 }

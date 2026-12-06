@@ -33,3 +33,36 @@ func TestStoreMissingFileIsEmpty(t *testing.T) {
 		t.Fatalf("want empty, got %q %q", c, m)
 	}
 }
+
+func TestTemplatesSaveReplaceDeleteAndKeepStatus(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state.json")
+	s, _ := Load(p)
+	if err := s.SetStatusMessage("c", "m"); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.SaveTemplate(Template{Name: "a", Title: "1"})
+	_ = s.SaveTemplate(Template{Name: "a", Title: "2"})
+	_ = s.SetStatusMessage("c2", "m2") // must not wipe templates
+	s2, _ := Load(p)
+	if ts := s2.Templates(); len(ts) != 1 || ts[0].Title != "2" {
+		t.Fatalf("got %+v", ts)
+	}
+	if ok, _ := s2.DeleteTemplate("a"); !ok || len(s2.Templates()) != 0 {
+		t.Fatal("delete failed")
+	}
+	if ok, _ := s2.DeleteTemplate("zzz"); ok {
+		t.Fatal("deleting unknown name must report false")
+	}
+}
+
+func TestTemplatesLimit(t *testing.T) {
+	s, _ := Load(filepath.Join(t.TempDir(), "state.json"))
+	for i := 0; i < MaxTemplates; i++ {
+		if err := s.SaveTemplate(Template{Name: string(rune('a' + i))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SaveTemplate(Template{Name: "extra"}); err != ErrTooMany {
+		t.Fatalf("got %v", err)
+	}
+}

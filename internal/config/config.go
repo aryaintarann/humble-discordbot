@@ -38,6 +38,9 @@ func Load(path string) (Config, error) {
 	if len(c.Destinations) == 0 {
 		return c, errors.New("config: at least one destination is required")
 	}
+	if len(c.Destinations) > 25 {
+		return c, errors.New("config: at most 25 destinations (Discord select menu limit)")
+	}
 	if c.PollSeconds <= 0 {
 		c.PollSeconds = 45
 	}

@@ -39,3 +39,15 @@ func TestLoadRejectsMissingServerURL(t *testing.T) {
 		t.Fatal("expected error for missing server_url")
 	}
 }
+
+func TestLoadRejectsTooManyDestinations(t *testing.T) {
+	dest := `{"label":"A","channel_id":"2"}`
+	list := dest
+	for i := 0; i < 25; i++ { // 26 total, Discord select menus hold at most 25
+		list += "," + dest
+	}
+	p := write(t, `{"server_url":"http://1.2.3.4:50512","guild_id":"1","destinations":[`+list+`]}`)
+	if _, err := Load(p); err == nil {
+		t.Fatal("expected error for more than 25 destinations")
+	}
+}

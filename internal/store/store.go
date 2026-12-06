@@ -11,7 +11,7 @@ import (
 // MaxTemplates matches the Discord select menu limit.
 const MaxTemplates = 25
 
-var ErrTooMany = errors.New("template penuh (maks 25), hapus dulu dengan /template hapus")
+var ErrTooMany = errors.New("template penuh (maks 25), hapus dulu lewat tombol Kelola template")
 
 type Template struct {
 	Name      string `json:"name"`

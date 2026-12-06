@@ -4,6 +4,7 @@ package bot
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -24,6 +25,12 @@ const (
 	btnOpen     = "relay_open"
 	selDest     = "relay_dest"
 	selTpl      = "relay_tpl"
+	btnManage   = "tpl_manage"
+	btnTplAdd   = "tpl_add"
+	btnTplDel   = "tpl_del"
+	selTplAdd   = "tpl_add_dest"
+	selTplDel   = "tpl_del_sel"
+	modalTplPre = "tpl_modal:"
 	modalPrefix = "relay_modal:"
 	embedEvery  = 60 * time.Second
 )
@@ -128,11 +135,6 @@ func (b *bot) onReady(s *discordgo.Session, r *discordgo.Ready) {
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "add", Description: "Pasang pesan status permanen di channel ini"},
 		}},
 		{Name: "panel", Description: "Pasang panel kirim pengumuman"},
-		{Name: "template", Description: "Kelola template pengumuman", Options: []*discordgo.ApplicationCommandOption{
-			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "hapus", Description: "Hapus template", Options: []*discordgo.ApplicationCommandOption{
-				{Type: discordgo.ApplicationCommandOptionString, Name: "nama", Description: "Nama template", Required: true},
-			}},
-		}},
 	}
 	if _, err := s.ApplicationCommandBulkOverwrite(r.User.ID, b.cfg.GuildID, cmds); err != nil {
 		log.Printf("register commands: %v", err)
@@ -194,20 +196,6 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			_ = s.ChannelMessageDelete(oldCh, oldMsg) // best effort: drop the previous copy
 		}
 		done("Pesan status terpasang dan akan diperbarui tiap menit.")
-	case "template":
-		if len(d.Options) == 0 || d.Options[0].Name != "hapus" || len(d.Options[0].Options) == 0 {
-			return
-		}
-		name := strings.TrimSpace(d.Options[0].Options[0].StringValue())
-		ok, err := b.st.DeleteTemplate(name)
-		switch {
-		case err != nil:
-			ephemeral(s, i, "Gagal menghapus: "+err.Error())
-		case !ok:
-			ephemeral(s, i, "Template tidak ditemukan (nama harus persis sama).")
-		default:
-			ephemeral(s, i, "Template dihapus.")
-		}
 	case "panel":
 		target := b.cfg.PanelChannelID
 		if target == "" {
@@ -217,6 +205,7 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			Embeds: []*discordgo.MessageEmbed{{Title: "Kirim pengumuman", Description: "Klik tombol di bawah untuk mengirim embed ke channel tujuan.", Color: 0x5865F2}},
 			Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
 				discordgo.Button{Label: "Kirim pengumuman", Style: discordgo.PrimaryButton, CustomID: btnOpen},
+				discordgo.Button{Label: "Kelola template", Style: discordgo.SecondaryButton, CustomID: btnManage},
 			}}},
 		})
 		if err != nil {
@@ -254,6 +243,57 @@ func (b *bot) onComponent(s *discordgo.Session, i *discordgo.InteractionCreate) 
 			return
 		}
 		showModal(s, i, d.Values[0], store.Template{})
+	case btnManage:
+		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseChannelMessageWithSource, Data: b.manageView(),
+		})
+	case btnTplAdd:
+		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseUpdateMessage,
+			Data: &discordgo.InteractionResponseData{Content: "Pilih channel tujuan template:", Embeds: []*discordgo.MessageEmbed{},
+				Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+					discordgo.SelectMenu{MenuType: discordgo.ChannelSelectMenu, CustomID: selTplAdd, Placeholder: "Pilih channel",
+						ChannelTypes: []discordgo.ChannelType{discordgo.ChannelTypeGuildText, discordgo.ChannelTypeGuildNews}},
+				}}}},
+		})
+	case selTplAdd:
+		if len(d.Values) != 1 || !b.allowedDest(d.Values[0]) {
+			ephemeral(s, i, "Tujuan tidak valid.")
+			return
+		}
+		showTplModal(s, i, d.Values[0])
+	case btnTplDel:
+		tpls := b.st.Templates()
+		if len(tpls) == 0 {
+			ephemeral(s, i, "Belum ada template.")
+			return
+		}
+		opts := make([]discordgo.SelectMenuOption, len(tpls))
+		for n, t := range tpls {
+			opts[n] = discordgo.SelectMenuOption{Label: t.Name, Value: t.Name}
+		}
+		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseUpdateMessage,
+			Data: &discordgo.InteractionResponseData{Content: "Pilih template yang dihapus:", Embeds: []*discordgo.MessageEmbed{},
+				Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+					discordgo.SelectMenu{MenuType: discordgo.StringSelectMenu, CustomID: selTplDel, Placeholder: "Pilih template", Options: opts},
+				}}}},
+		})
+	case selTplDel:
+		if len(d.Values) != 1 {
+			return
+		}
+		ok, err := b.st.DeleteTemplate(d.Values[0])
+		msg := `Template "` + d.Values[0] + `" dihapus.`
+		if err != nil {
+			msg = "Gagal menghapus: " + err.Error()
+		} else if !ok {
+			msg = "Template tidak ditemukan."
+		}
+		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseUpdateMessage,
+			Data: &discordgo.InteractionResponseData{Content: msg, Embeds: []*discordgo.MessageEmbed{}, Components: []discordgo.MessageComponent{}},
+		})
 	case selTpl:
 		if len(d.Values) == 1 {
 			for _, t := range b.st.Templates() {
@@ -289,6 +329,48 @@ func showModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string
 	})
 }
 
+// manageView lists the saved templates with Tambah / Hapus buttons.
+func (b *bot) manageView() *discordgo.InteractionResponseData {
+	tpls := b.st.Templates()
+	var sb strings.Builder
+	for _, t := range tpls {
+		fmt.Fprintf(&sb, "• **%s** → <#%s>\n", t.Name, t.ChannelID)
+	}
+	if sb.Len() == 0 {
+		sb.WriteString("Belum ada template.")
+	}
+	btns := []discordgo.MessageComponent{discordgo.Button{Label: "Tambah", Style: discordgo.SuccessButton, CustomID: btnTplAdd}}
+	if len(tpls) > 0 {
+		btns = append(btns, discordgo.Button{Label: "Hapus", Style: discordgo.DangerButton, CustomID: btnTplDel})
+	}
+	return &discordgo.InteractionResponseData{
+		Flags:      discordgo.MessageFlagsEphemeral,
+		Embeds:     []*discordgo.MessageEmbed{{Title: fmt.Sprintf("Template (%d/%d)", len(tpls), store.MaxTemplates), Description: sb.String(), Color: 0x5865F2}},
+		Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: btns}},
+	}
+}
+
+func showTplModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string) {
+	input := func(id, label string, style discordgo.TextInputStyle, required bool, max int) discordgo.MessageComponent {
+		return discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+			discordgo.TextInput{CustomID: id, Label: label, Style: style, Required: required, MaxLength: max},
+		}}
+	}
+	_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseModal,
+		Data: &discordgo.InteractionResponseData{
+			CustomID: modalTplPre + dest, Title: "Tambah template",
+			Components: []discordgo.MessageComponent{
+				input("name", "Nama template (nama sama = timpa)", discordgo.TextInputShort, true, 100),
+				input("title", "Judul", discordgo.TextInputShort, true, 256),
+				input("body", "Isi pesan", discordgo.TextInputParagraph, true, 4000),
+				input("colour", "Warna (#RRGGBB, opsional)", discordgo.TextInputShort, false, 7),
+				input("image", "Link gambar https (opsional)", discordgo.TextInputShort, false, 500),
+			},
+		},
+	})
+}
+
 func modalValues(d discordgo.ModalSubmitInteractionData) map[string]string {
 	v := map[string]string{}
 	for _, row := range d.Components {
@@ -307,6 +389,10 @@ func modalValues(d discordgo.ModalSubmitInteractionData) map[string]string {
 
 func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	d := i.ModalSubmitData()
+	if dest, ok := strings.CutPrefix(d.CustomID, modalTplPre); ok {
+		b.onTplModal(s, i, dest, modalValues(d))
+		return
+	}
 	dest, ok := destinationFromCustomID(d.CustomID)
 	if !ok || !b.allowedDest(dest) {
 		ephemeral(s, i, "Tujuan tidak valid.")
@@ -336,4 +422,22 @@ func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		}
 	}
 	ephemeral(s, i, msg)
+}
+
+func (b *bot) onTplModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string, v map[string]string) {
+	name := strings.TrimSpace(v["name"])
+	if name == "" || !b.allowedDest(dest) {
+		ephemeral(s, i, "Nama atau tujuan tidak valid.")
+		return
+	}
+	if _, err := relay.BuildEmbed(v["title"], v["body"], v["colour"], v["image"]); err != nil {
+		ephemeral(s, i, err.Error()) // same checks as sending, so a saved template always works
+		return
+	}
+	t := store.Template{Name: name, ChannelID: dest, Title: v["title"], Body: v["body"], Colour: v["colour"], Image: v["image"]}
+	if err := b.st.SaveTemplate(t); err != nil {
+		ephemeral(s, i, "Gagal menyimpan: "+err.Error())
+		return
+	}
+	ephemeral(s, i, `Template "`+name+`" tersimpan.`)
 }

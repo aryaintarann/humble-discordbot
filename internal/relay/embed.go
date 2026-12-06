@@ -15,6 +15,14 @@ const defaultColour = 0x5865F2
 
 var hexColour = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
+const brandName = "Humble Roleplay"
+
+// WithBrand adds the same logo + name as header (author) and footer.
+func WithBrand(e *discordgo.MessageEmbed, logoURL string) {
+	e.Author = &discordgo.MessageEmbedAuthor{Name: brandName, IconURL: logoURL}
+	e.Footer = &discordgo.MessageEmbedFooter{Text: brandName, IconURL: logoURL}
+}
+
 // BuildEmbed errors are Indonesian sentences that are safe to show the admin.
 func BuildEmbed(title, body, colourHex, imageURL string) (*discordgo.MessageEmbed, error) {
 	title, body = strings.TrimSpace(title), strings.TrimSpace(body)

@@ -53,3 +53,11 @@ func TestBuildEmbedTitleTooLong(t *testing.T) {
 		t.Fatal("257-char title should be rejected")
 	}
 }
+
+func TestWithBrandHeaderAndFooterMatch(t *testing.T) {
+	e, _ := BuildEmbed("J", "I", "", "")
+	WithBrand(e, "https://x.test/l.png")
+	if e.Author.Name != "Humble Roleplay" || e.Footer.Text != e.Author.Name || e.Footer.IconURL != e.Author.IconURL || e.Author.IconURL == "" {
+		t.Fatalf("author=%+v footer=%+v", e.Author, e.Footer)
+	}
+}

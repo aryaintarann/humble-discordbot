@@ -276,6 +276,7 @@ func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		ephemeral(s, i, err.Error())
 		return
 	}
+	relay.WithBrand(e, b.cfg.LogoURL)
 	_, err = s.ChannelMessageSendComplex(dest, &discordgo.MessageSend{
 		Embeds: []*discordgo.MessageEmbed{e}, AllowedMentions: &discordgo.MessageAllowedMentions{},
 	})

@@ -1,5 +1,6 @@
 {
   "server_url": "http://YOUR_SERVER_IP:50512",
+  "logo_url": "https://example.com/logo.png",
   "connect_url": "https://cfx.re/join/xxxxxx",
   "guild_id": "000000000000000000",
   "panel_channel_id": "000000000000000000",

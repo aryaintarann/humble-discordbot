@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 )
 
 type Config struct {
 	ServerURL      string        `json:"server_url"`
+	LogoURL        string        `json:"logo_url"`
 	ConnectURL     string        `json:"connect_url"`
 	GuildID        string        `json:"guild_id"`
 	PanelChannelID string        `json:"panel_channel_id"`
@@ -28,6 +30,9 @@ func Load(path string) (Config, error) {
 	}
 	if c.ServerURL == "" || c.GuildID == "" {
 		return c, errors.New("config: server_url and guild_id are required")
+	}
+	if c.LogoURL != "" && !strings.HasPrefix(c.LogoURL, "https://") {
+		return c, errors.New("config: logo_url must start with https://")
 	}
 	if c.PollSeconds <= 0 {
 		c.PollSeconds = 45

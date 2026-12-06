@@ -1,0 +1,8 @@
+services:
+  humblebot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    mem_limit: 128m
+    volumes:
+      - ./data:/data # config.json + state.json

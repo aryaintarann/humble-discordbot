@@ -4,3 +4,4 @@ config.json
 humblebot
 humblebot.exe
 .superpowers/
+data/

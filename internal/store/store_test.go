@@ -66,3 +66,24 @@ func TestTemplatesLimit(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestNotifyPersists(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state.json")
+	s, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetNotify(true, "hidup"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetNotify(false, "mati"); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if up, down := s.Notify(); up != "hidup" || down != "mati" {
+		t.Fatalf("got %q %q", up, down)
+	}
+}

@@ -26,6 +26,8 @@ type data struct {
 	StatusChannelID string     `json:"status_channel_id"`
 	StatusMessageID string     `json:"status_message_id"`
 	Templates       []Template `json:"templates"`
+	NotifyUp        string     `json:"notify_up"`   // template name, "" = off
+	NotifyDown      string     `json:"notify_down"` // template name, "" = off
 }
 
 type Store struct {
@@ -53,6 +55,24 @@ func (s *Store) StatusMessage() (channelID, messageID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.d.StatusChannelID, s.d.StatusMessageID
+}
+
+// Notify returns the template names announced when the server goes up and down.
+func (s *Store) Notify() (up, down string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.d.NotifyUp, s.d.NotifyDown
+}
+
+func (s *Store) SetNotify(up bool, name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if up {
+		s.d.NotifyUp = name
+	} else {
+		s.d.NotifyDown = name
+	}
+	return s.persist()
 }
 
 // persist writes to a temp file then renames, so a crash never leaves a half-written file. Caller holds mu.

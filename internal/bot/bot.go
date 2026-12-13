@@ -70,12 +70,15 @@ func Run(ctx context.Context, token string, cfg config.Config, st *store.Store) 
 	embedTick := time.NewTicker(embedEvery)
 	defer presenceTick.Stop()
 	defer embedTick.Stop()
+	var w watcher
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-presenceTick.C:
-			b.updatePresence(ctx)
+			if st := b.updatePresence(ctx); w.observe(st.Online) {
+				b.announce(st.Online)
+			}
 		case <-embedTick.C:
 			b.updateStatusMessage(ctx)
 		}
@@ -87,7 +90,7 @@ func (b *bot) fetch(ctx context.Context) gameapi.Status {
 }
 
 // Sent every tick, not only on change: a gateway reconnect drops the presence.
-func (b *bot) updatePresence(ctx context.Context) {
+func (b *bot) updatePresence(ctx context.Context) gameapi.Status {
 	st := b.fetch(ctx)
 	status := "online"
 	if !st.Online {
@@ -102,6 +105,7 @@ func (b *bot) updatePresence(ctx context.Context) {
 	if err != nil {
 		log.Printf("presence: %v", err)
 	}
+	return st
 }
 
 func isNotFound(err error) bool {
@@ -258,6 +262,26 @@ func (b *bot) onComponent(s *discordgo.Session, i *discordgo.InteractionCreate) 
 		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 			Type: discordgo.InteractionResponseChannelMessageWithSource, Data: b.manageView(),
 		})
+	case btnNotify:
+		if len(b.st.Templates()) == 0 {
+			ephemeral(s, i, "Belum ada template. Buat dulu lewat tombol Tambah.")
+			return
+		}
+		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseUpdateMessage, Data: b.notifyView(),
+		})
+	case selNotifyUp, selNotifyDown:
+		name := ""
+		if len(d.Values) == 1 {
+			name = d.Values[0]
+		}
+		if err := b.st.SetNotify(d.CustomID == selNotifyUp, name); err != nil {
+			ephemeral(s, i, "Gagal menyimpan: "+err.Error())
+			return
+		}
+		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseUpdateMessage, Data: b.notifyView(),
+		})
 	case btnTplAdd:
 		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 			Type: discordgo.InteractionResponseUpdateMessage,
@@ -352,7 +376,8 @@ func (b *bot) manageView() *discordgo.InteractionResponseData {
 	}
 	btns := []discordgo.MessageComponent{discordgo.Button{Label: "Tambah", Style: discordgo.SuccessButton, CustomID: btnTplAdd}}
 	if len(tpls) > 0 {
-		btns = append(btns, discordgo.Button{Label: "Hapus", Style: discordgo.DangerButton, CustomID: btnTplDel})
+		btns = append(btns, discordgo.Button{Label: "Hapus", Style: discordgo.DangerButton, CustomID: btnTplDel},
+			discordgo.Button{Label: "Notifikasi server", Style: discordgo.PrimaryButton, CustomID: btnNotify})
 	}
 	return &discordgo.InteractionResponseData{
 		Flags:      discordgo.MessageFlagsEphemeral,

@@ -34,6 +34,8 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 3. Tujuan dipilih langsung dari daftar channel Discord, tanpa setup di config.
 4. Template: klik **Kelola template** di panel untuk melihat daftar, **Tambah**, atau **Hapus** (nama yang sama menimpa). Saat kirim pengumuman, pilih template di menu bawah channel picker, form terisi otomatis dan bisa diedit. Kolom **Simpan sebagai template** di form kirim tetap bisa dipakai sebagai jalan pintas. Maksimal 25, tersimpan di `data/state.json`.
 
+5. Notifikasi server: **Kelola template** lalu **Notifikasi server**, pilih template untuk server hidup dan mati. Pesan dikirim ke channel milik template.
+
 Hanya role di `admin_role_ids` yang bisa memakai semua fitur di atas.
 
 ## Cek

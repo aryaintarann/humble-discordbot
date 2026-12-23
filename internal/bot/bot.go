@@ -61,13 +61,15 @@ func Run(ctx context.Context, token string, cfg config.Config, st *store.Store) 
 		return err
 	}
 	// Guild messages only tell the sticky that a chat arrived; their text is not needed. No state is used, so skip every cache to save RAM.
-	s.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages | discordgo.IntentsGuildMessageReactions
+	// Guild members is privileged: Discord refuses the connection until it is enabled in the Developer Portal.
+	s.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMembers | discordgo.IntentsGuildMessages | discordgo.IntentsGuildMessageReactions
 	s.StateEnabled = false
 	b := &bot{s: s, cfg: cfg, st: st, hc: &http.Client{Timeout: 5 * time.Second}}
 	s.AddHandler(b.onReady)
 	s.AddHandler(b.onInteraction)
 	s.AddHandler(b.onRawEvent)
 	s.AddHandler(b.onMessage)
+	s.AddHandler(b.onMemberAdd)
 	s.AddHandler(b.onReactionAdd)
 	s.AddHandler(b.onReactionRemove)
 	if err := s.Open(); err != nil {
@@ -166,6 +168,11 @@ func (b *bot) onReady(s *discordgo.Session, r *discordgo.Ready) {
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "set", Description: "Pasang atau edit sticky di channel ini"},
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "hapus", Description: "Hapus sticky di channel ini"},
 		}},
+		{Name: "welcome", Description: "Kelola sambutan untuk member baru", Options: []*discordgo.ApplicationCommandOption{
+			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "set", Description: "Pasang atau edit welcome di channel ini"},
+			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "test", Description: "Lihat contoh welcome, hanya terlihat olehmu"},
+			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "hapus", Description: "Matikan welcome"},
+		}},
 		{Name: "reactionrole", Description: "Kelola role lewat reaction", Options: []*discordgo.ApplicationCommandOption{
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "tambah", Description: "Pasang emote yang memberi role di sebuah pesan", Options: []*discordgo.ApplicationCommandOption{
 				newMsgOpt, emoteOpt,
@@ -243,6 +250,10 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	case "sticky":
 		if len(d.Options) > 0 {
 			b.onStickyCommand(s, i, d.Options[0].Name)
+		}
+	case "welcome":
+		if len(d.Options) > 0 {
+			b.onWelcomeCommand(s, i, d.Options[0].Name)
 		}
 	case "reactionrole":
 		if len(d.Options) > 0 {
@@ -455,6 +466,10 @@ func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate, d mo
 	}
 	if dest, ok := strings.CutPrefix(d.CustomID, modalStickyPre); ok {
 		b.onStickyModal(s, i, dest, d.values(b.cfg.GuildID))
+		return
+	}
+	if dest, ok := strings.CutPrefix(d.CustomID, modalWelcomePre); ok {
+		b.onWelcomeModal(s, i, dest, d.values(b.cfg.GuildID))
 		return
 	}
 	dest, ok := destinationFromCustomID(d.CustomID)

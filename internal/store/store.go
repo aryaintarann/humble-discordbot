@@ -1,4 +1,4 @@
-// Package store persists the status message ID, saved announcement templates, sticky messages and reaction roles.
+// Package store persists the status message ID, saved announcement templates, sticky messages, reaction roles and the welcome message.
 package store
 
 import (
@@ -29,6 +29,13 @@ type Sticky struct {
 	MessageID string `json:"message_id"`
 }
 
+// Welcome greets each new member; an empty ChannelID means off.
+type Welcome struct {
+	ChannelID string `json:"channel_id"`
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+}
+
 type data struct {
 	StatusChannelID string     `json:"status_channel_id"`
 	StatusMessageID string     `json:"status_message_id"`
@@ -39,6 +46,8 @@ type data struct {
 	Stickies map[string]Sticky `json:"stickies"` // by channel ID
 
 	ReactionRoles map[string]map[string]string `json:"reaction_roles"` // message ID -> emoji -> role ID
+
+	Welcome Welcome `json:"welcome"`
 }
 
 type Store struct {
@@ -196,4 +205,17 @@ func (s *Store) DeleteReactionRole(messageID, emoji string) (bool, error) {
 		delete(s.d.ReactionRoles, messageID)
 	}
 	return true, s.persist()
+}
+
+func (s *Store) Welcome() Welcome {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.d.Welcome
+}
+
+func (s *Store) SetWelcome(w Welcome) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.d.Welcome = w
+	return s.persist()
 }

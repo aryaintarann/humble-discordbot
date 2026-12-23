@@ -136,3 +136,19 @@ func TestReactionRolesPersist(t *testing.T) {
 		t.Fatal("b must be gone")
 	}
 }
+
+func TestWelcomePersists(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state.json")
+	s, _ := Load(p)
+	want := Welcome{ChannelID: "c", Title: "t", Body: "b"}
+	if err := s.SetWelcome(want); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Welcome(); got != want {
+		t.Fatalf("got %+v", got)
+	}
+}

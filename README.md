@@ -5,12 +5,13 @@ Bot Discord ringan (Go) untuk Humble Roleplay:
 - Bio bot: `[87/128] on Humble Roleplay`, atau `Server offline`.
 - `/status add`: pesan status permanen yang di-edit tiap menit.
 - `/panel`: panel tombol untuk admin mengirim pesan ke channel tujuan.
+- `/sticky set`: pesan yang selalu berada paling bawah di sebuah channel.
 
 ## 1. Buat bot di Discord
 
 1. Buka https://discord.com/developers/applications, buat aplikasi baru, lalu tab **Bot**, salin token.
 2. Tidak perlu mengaktifkan Privileged Intent apa pun.
-3. Undang bot lewat OAuth2 URL Generator: scope `bot` dan `applications.commands`; izin **Send Messages**, **Embed Links**, **Attach Files** (untuk gambar), dan **Mention @everyone, @here, and All Roles** (supaya tag role benar-benar mem-ping).
+3. Undang bot lewat OAuth2 URL Generator: scope `bot` dan `applications.commands`; izin **View Channels**, **Send Messages**, **Embed Links**, **Attach Files** (untuk gambar), dan **Mention @everyone, @here, and All Roles** (supaya tag role benar-benar mem-ping).
 4. Pastikan bot punya akses Send Messages di semua channel tujuan dan di channel status.
 
 ## 2. Jalankan dengan Docker (di VPS)
@@ -37,6 +38,8 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 4. Template: klik **Kelola template** di panel untuk melihat daftar, **Tambah**, atau **Hapus** (nama yang sama menimpa). Saat kirim pengumuman, pilih template di menu bawah channel picker, form terisi otomatis dan bisa diedit. Kolom **Simpan sebagai template** di form kirim tetap bisa dipakai sebagai jalan pintas. Maksimal 25, tersimpan di `data/state.json`.
 
 5. Notifikasi server: **Kelola template** lalu **Notifikasi server**, pilih template untuk server hidup dan mati. Pesan dikirim ke channel milik template. Role yang ditag di template kena ping setiap kali notifikasi terkirim.
+
+6. Sticky: ketik `/sticky set` di channel tujuan, lalu isi form. Ketik lagi untuk mengedit, `/sticky hapus` untuk menghapus. Satu sticky per channel, jumlah channel tidak dibatasi. Sticky turun sekitar 5 detik setelah ada chat baru. Tag role tampil tetapi tidak mem-ping. Link gambar harus tetap aktif: kalau mati, sticky berikutnya terkirim tanpa gambar.
 
 Hanya role di `admin_role_ids` yang bisa memakai semua fitur di atas.
 

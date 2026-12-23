@@ -87,3 +87,26 @@ func TestNotifyPersists(t *testing.T) {
 		t.Fatalf("got %q %q", up, down)
 	}
 }
+
+func TestStickiesPersistPerChannel(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state.json")
+	s, _ := Load(p)
+	for _, ch := range []string{"a", "b"} {
+		if err := s.SetSticky(ch, Sticky{Title: ch, MessageID: "1"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DeleteSticky("a"); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.Sticky("a"); ok {
+		t.Fatal("a must be gone")
+	}
+	if got, ok := s.Sticky("b"); !ok || got.Title != "b" || got.MessageID != "1" {
+		t.Fatalf("got %+v", got)
+	}
+}

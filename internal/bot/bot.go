@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bwmarrin/discordgo"
@@ -50,6 +51,8 @@ type bot struct {
 	cfg config.Config
 	st  *store.Store
 	hc  *http.Client
+
+	stickies sync.Map // channel ID -> *stickyChan
 }
 
 func Run(ctx context.Context, token string, cfg config.Config, st *store.Store) error {
@@ -57,13 +60,14 @@ func Run(ctx context.Context, token string, cfg config.Config, st *store.Store) 
 	if err != nil {
 		return err
 	}
-	// Only guild + interaction events are needed, so skip every cache to save RAM.
-	s.Identify.Intents = discordgo.IntentsGuilds
+	// Guild messages only tell the sticky that a chat arrived; their text is not needed. No state is used, so skip every cache to save RAM.
+	s.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages
 	s.StateEnabled = false
 	b := &bot{s: s, cfg: cfg, st: st, hc: &http.Client{Timeout: 5 * time.Second}}
 	s.AddHandler(b.onReady)
 	s.AddHandler(b.onInteraction)
 	s.AddHandler(b.onRawEvent)
+	s.AddHandler(b.onMessage)
 	if err := s.Open(); err != nil {
 		return err
 	}
@@ -153,6 +157,10 @@ func (b *bot) onReady(s *discordgo.Session, r *discordgo.Ready) {
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "add", Description: "Pasang pesan status permanen di channel ini"},
 		}},
 		{Name: "panel", Description: "Pasang panel kirim pengumuman"},
+		{Name: "sticky", Description: "Kelola sticky message di channel ini", Options: []*discordgo.ApplicationCommandOption{
+			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "set", Description: "Pasang atau edit sticky di channel ini"},
+			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "hapus", Description: "Hapus sticky di channel ini"},
+		}},
 	}
 	if _, err := s.ApplicationCommandBulkOverwrite(r.User.ID, b.cfg.GuildID, cmds); err != nil {
 		log.Printf("register commands: %v", err)
@@ -220,6 +228,10 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			_ = s.ChannelMessageDelete(oldCh, oldMsg) // best effort: drop the previous copy
 		}
 		done("Pesan status terpasang dan akan diperbarui tiap menit.")
+	case "sticky":
+		if len(d.Options) > 0 {
+			b.onStickyCommand(s, i, d.Options[0].Name)
+		}
 	case "panel":
 		target := b.cfg.PanelChannelID
 		if target == "" {
@@ -419,6 +431,10 @@ func showTplModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest str
 func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate, d modalData) {
 	if dest, ok := strings.CutPrefix(d.CustomID, modalTplPre); ok {
 		b.onTplModal(s, i, dest, d.values(b.cfg.GuildID))
+		return
+	}
+	if dest, ok := strings.CutPrefix(d.CustomID, modalStickyPre); ok {
+		b.onStickyModal(s, i, dest, d.values(b.cfg.GuildID))
 		return
 	}
 	dest, ok := destinationFromCustomID(d.CustomID)

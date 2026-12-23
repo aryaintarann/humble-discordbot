@@ -35,7 +35,7 @@ func textField(id, label string, style discordgo.TextInputStyle, required bool, 
 
 func roleField() discordgo.MessageComponent {
 	return formField{"Tag role (opsional)", map[string]any{
-		"type": discordgo.RoleSelectMenuComponent, "custom_id": "roles", "placeholder": "Pilih role yang di-ping",
+		"type": discordgo.RoleSelectMenuComponent, "custom_id": "roles", "placeholder": "Pilih role",
 		"required": false, "min_values": 0, "max_values": 10,
 	}}
 }

@@ -1,4 +1,4 @@
-// Package store persists the status message ID and saved announcement templates.
+// Package store persists the status message ID, saved announcement templates and sticky messages.
 package store
 
 import (
@@ -21,12 +21,22 @@ type Template struct {
 	Image     string `json:"image"`
 }
 
+// Sticky is the message kept at the bottom of one channel.
+type Sticky struct {
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	Image     string `json:"image"`
+	MessageID string `json:"message_id"`
+}
+
 type data struct {
 	StatusChannelID string     `json:"status_channel_id"`
 	StatusMessageID string     `json:"status_message_id"`
 	Templates       []Template `json:"templates"`
 	NotifyUp        string     `json:"notify_up"`   // template name, "" = off
 	NotifyDown      string     `json:"notify_down"` // template name, "" = off
+
+	Stickies map[string]Sticky `json:"stickies"` // by channel ID
 }
 
 type Store struct {
@@ -127,4 +137,28 @@ func (s *Store) DeleteTemplate(name string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+func (s *Store) Sticky(channelID string) (Sticky, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, ok := s.d.Stickies[channelID]
+	return t, ok
+}
+
+func (s *Store) SetSticky(channelID string, t Sticky) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.d.Stickies == nil {
+		s.d.Stickies = map[string]Sticky{}
+	}
+	s.d.Stickies[channelID] = t
+	return s.persist()
+}
+
+func (s *Store) DeleteSticky(channelID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.d.Stickies, channelID)
+	return s.persist()
 }

@@ -44,7 +44,7 @@ func TestRoleFieldJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"component":{"custom_id":"roles","max_values":10,"min_values":0,"placeholder":"Pilih role yang di-ping","required":false,"type":6},"label":"Tag role (opsional)","type":18}`
+	want := `{"component":{"custom_id":"roles","max_values":10,"min_values":0,"placeholder":"Pilih role","required":false,"type":6},"label":"Tag role (opsional)","type":18}`
 	if string(b) != want {
 		t.Fatalf("got %s", b)
 	}

@@ -363,13 +363,17 @@ func (b *bot) onComponent(s *discordgo.Session, i *discordgo.InteractionCreate) 
 	}
 }
 
-// buildMessage loads the current roles so @RoleName in the text can ping.
+// buildMessage loads the current roles and channels so @RoleName and #channel-name in the text become tags.
 func (b *bot) buildMessage(title, body, image string) (*discordgo.MessageSend, error) {
 	roles, err := b.s.GuildRoles(b.cfg.GuildID)
 	if err != nil {
 		return nil, fmt.Errorf("Gagal mengambil daftar role: %w", err)
 	}
-	return relay.BuildMessage(title, body, image, roles)
+	channels, err := b.s.GuildChannels(b.cfg.GuildID)
+	if err != nil {
+		return nil, fmt.Errorf("Gagal mengambil daftar channel: %w", err)
+	}
+	return relay.BuildMessage(title, body, image, roles, channels)
 }
 
 // attachImage has its own timeout: a picture can take longer than a status check.

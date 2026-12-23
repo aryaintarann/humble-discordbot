@@ -34,6 +34,7 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 2. Admin klik **Kirim pengumuman**, pilih tujuan, isi form.
 3. Tujuan dipilih langsung dari daftar channel Discord, tanpa setup di config.
    Tag role: pilih di menu **Tag role** (tag muncul di bawah isi), atau tulis `@NamaRole` di judul atau isi (nama persis, huruf besar/kecil bebas). `@everyone` dan `@here` juga mem-ping. Total pesan maksimal 2.000 karakter.
+   Tag channel: tulis `#nama-channel` di judul atau isi (nama persis, termasuk emoji). Berlaku juga di template dan sticky.
    Gambar: isi link https langsung ke file gambar (PNG, JPG, GIF, WebP, maks 10 MB). Bot mengunduhnya dan mengirimnya sebagai lampiran, jadi link harus tetap aktif selama template dipakai.
 4. Template: klik **Kelola template** di panel untuk melihat daftar, **Tambah**, atau **Hapus** (nama yang sama menimpa). Saat kirim pengumuman, pilih template di menu bawah channel picker, form terisi otomatis dan bisa diedit. Kolom **Simpan sebagai template** di form kirim tetap bisa dipakai sebagai jalan pintas. Maksimal 25, tersimpan di `data/state.json`.
 

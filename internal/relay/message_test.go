@@ -30,12 +30,34 @@ func TestTagRoles(t *testing.T) {
 	}
 }
 
+func TestTagChannels(t *testing.T) {
+	channels := []*discordgo.Channel{
+		{ID: "1", Name: "info"},
+		{ID: "2", Name: "info-server"},
+		{ID: "3", Name: "📢・rules"},
+		{ID: "4", Name: "Voice Umum", Type: discordgo.ChannelTypeGuildVoice},
+		{ID: "5", Name: "kategori", Type: discordgo.ChannelTypeGuildCategory},
+	}
+	for in, want := range map[string]string{
+		"baca #info.":               "baca <#1>.",
+		"#info-server #INFO":        "<#2> <#1>",
+		"#info-lama #infoku":        "#info-lama #infoku",
+		"#📢・rules #voice umum":      "<#3> <#4>",
+		"#kategori <#1> # info":     "#kategori <#1> # info",
+		"https://x.id/#info a#info": "https://x.id/#info a#info",
+	} {
+		if got := tagChannels(in, channels); got != want {
+			t.Errorf("%q: got %q want %q", in, got, want)
+		}
+	}
+}
+
 func TestBuildMessage(t *testing.T) {
-	m, err := BuildMessage(" Judul ", "Isi @Warga", "https://x.test/a.png", roles)
+	m, err := BuildMessage(" Judul ", "Isi @Warga #info", "https://x.test/a.png", roles, []*discordgo.Channel{{ID: "9", Name: "info"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "# Judul\nIsi <@&3>"; m.Content != want {
+	if want := "# Judul\nIsi <@&3> <#9>"; m.Content != want {
 		t.Fatalf("got %q", m.Content)
 	}
 	if p := m.AllowedMentions.Parse; len(p) != 2 || p[0] != "roles" || p[1] != "everyone" {
@@ -50,11 +72,11 @@ func TestBuildMessageRejects(t *testing.T) {
 		"http image":  {"J", "I", "http://x.test/a.png"},
 		"too long":    {"J", strings.Repeat("a", 1997), ""},
 	} {
-		if _, err := BuildMessage(c[0], c[1], c[2], nil); err == nil {
+		if _, err := BuildMessage(c[0], c[1], c[2], nil, nil); err == nil {
 			t.Errorf("%s should be rejected", name)
 		}
 	}
-	if _, err := BuildMessage("J", strings.Repeat("é", 1996), "", nil); err != nil {
+	if _, err := BuildMessage("J", strings.Repeat("é", 1996), "", nil, nil); err != nil {
 		t.Errorf("exactly 2000 characters should pass: %v", err)
 	}
 }

@@ -7,7 +7,7 @@
 2. Form khusus yang membuat pesan baru: lebih banyak langkah, pesan lama tidak bisa dipakai.
 
 **Aturan:**
-- `/reactionrole tambah` (link pesan, emote, role) dan `/reactionrole hapus` (link pesan, emote). Hanya role admin.
+- `/reactionrole tambah` (teks pesan baru atau link pesan, emote, role) dan `/reactionrole hapus` (link pesan, emote). Hanya role admin.
 - Klik reaction memberi role, mencabut reaction mencabut role.
 - Emote yang sama di pesan yang sama mengganti role. Maksimal 20 emote per pesan (batas Discord).
 - Ditolak: role berizin admin atau moderasi, role di `admin_role_ids`, role integrasi, role di atas bot, dan pesan sticky.

@@ -102,19 +102,25 @@ func (b *bot) onReactionRoleCommand(s *discordgo.Session, i *discordgo.Interacti
 		v[o.Name], _ = o.Value.(string)
 	}
 	channelID, messageID, ok := parseMessageLink(v["pesan"], b.cfg.GuildID)
+	newText := ""
+	if !ok && sub.Name == "tambah" && !strings.HasPrefix(strings.TrimSpace(v["pesan"]), "http") { // plain text: the bot posts it here
+		newText, channelID, ok = v["pesan"], i.ChannelID, true
+	}
 	if !ok {
-		ephemeral(s, i, "Link pesan tidak valid. Klik kanan pesan di server ini, lalu Copy Message Link.")
+		ephemeral(s, i, "Link pesan tidak valid. Klik kanan pesan di server ini, lalu Copy Message Link. Saat tambah, kolom pesan juga boleh diisi teks untuk membuat pesan baru.")
 		return
 	}
 	api, key := parseEmoji(v["emote"])
 	done := deferReply(s, i)
 	switch sub.Name {
 	case "tambah":
-		if err := b.addReactionRole(channelID, messageID, api, key, v["role"]); err != nil {
+		messageID, err := b.addReactionRole(channelID, messageID, newText, api, key, v["role"])
+		if err != nil {
 			done(err.Error())
 			return
 		}
-		done(fmt.Sprintf("Terpasang: %s memberi role <@&%s>.", v["emote"], v["role"]))
+		done(fmt.Sprintf("Terpasang: %s memberi role <@&%s>.\nUntuk menambah emote lain, pakai link ini di kolom pesan: https://discord.com/channels/%s/%s/%s",
+			v["emote"], v["role"], b.cfg.GuildID, channelID, messageID))
 	case "hapus":
 		ok, err := b.st.DeleteReactionRole(messageID, key)
 		if err != nil {
@@ -133,30 +139,43 @@ func (b *bot) onReactionRoleCommand(s *discordgo.Session, i *discordgo.Interacti
 	}
 }
 
-func (b *bot) addReactionRole(channelID, messageID, api, key, roleID string) error {
+// addReactionRole posts newText first when it is set, and returns the ID of the message that carries the emoji.
+func (b *bot) addReactionRole(channelID, messageID, newText, api, key, roleID string) (string, error) {
 	if !b.allowedDest(channelID) {
-		return errors.New("Channel pesan itu tidak valid atau tidak bisa dilihat bot.")
+		return "", errors.New("Channel pesan itu tidak valid atau tidak bisa dilihat bot.")
 	}
 	if t, ok := b.st.Sticky(channelID); ok && t.MessageID == messageID {
-		return errors.New("Sticky tidak bisa dipakai: pesannya selalu dikirim ulang sehingga reaction hilang.")
+		return "", errors.New("Sticky tidak bisa dipakai: pesannya selalu dikirim ulang sehingga reaction hilang.")
 	}
 	roles, err := b.s.GuildRoles(b.cfg.GuildID)
 	if err != nil {
-		return fmt.Errorf("Gagal mengambil daftar role: %w", err)
+		return "", fmt.Errorf("Gagal mengambil daftar role: %w", err)
 	}
 	me, err := b.s.GuildMember(b.cfg.GuildID, b.s.State.User.ID)
 	if err != nil {
-		return fmt.Errorf("Gagal mengambil role bot: %w", err)
+		return "", fmt.Errorf("Gagal mengambil role bot: %w", err)
 	}
 	if err := checkReactionRole(roleID, b.cfg.GuildID, roles, me.Roles, b.cfg.AdminRoleIDs); err != nil {
-		return err
+		return "", err
+	}
+	if newText != "" {
+		sent, err := b.s.ChannelMessageSendComplex(channelID, &discordgo.MessageSend{
+			Content: newText, AllowedMentions: &discordgo.MessageAllowedMentions{Parse: []discordgo.AllowedMentionType{}}, // never pings
+		})
+		if err != nil {
+			return "", fmt.Errorf("Gagal mengirim pesan (cek izin bot di channel ini): %w", err)
+		}
+		messageID = sent.ID
 	}
 	// React first: Discord then checks that the message and the emoji exist.
 	if err := b.s.MessageReactionAdd(channelID, messageID, api); err != nil {
-		return fmt.Errorf("Gagal memasang emote (cek emote, link pesan, serta izin Add Reactions dan Read Message History): %w", err)
+		if newText != "" {
+			_ = b.s.ChannelMessageDelete(channelID, messageID) // best effort: leave no message without its emoji
+		}
+		return "", fmt.Errorf("Gagal memasang emote (cek emote, link pesan, serta izin Add Reactions dan Read Message History): %w", err)
 	}
 	if err := b.st.SetReactionRole(messageID, key, roleID); err != nil {
-		return fmt.Errorf("Gagal menyimpan: %w", err)
+		return "", fmt.Errorf("Gagal menyimpan: %w", err)
 	}
-	return nil
+	return messageID, nil
 }

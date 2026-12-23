@@ -43,7 +43,7 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 
 6. Sticky: ketik `/sticky set` di channel tujuan, lalu isi form. Ketik lagi untuk mengedit, `/sticky hapus` untuk menghapus. Satu sticky per channel, jumlah channel tidak dibatasi. Sticky turun sekitar 5 detik setelah ada chat baru. Tag role tampil tetapi tidak mem-ping. Link gambar harus tetap aktif: kalau mati, sticky berikutnya terkirim tanpa gambar.
 
-7. Reaction role: klik kanan pesan, **Copy Message Link**, lalu ketik `/reactionrole tambah` dan isi link, emote, dan role. Ulangi untuk emote lain (maks 20 per pesan). Klik emote memberi role, mencabutnya melepas role. `/reactionrole hapus` melepas emote, role yang sudah dimiliki member tetap ada. Posisi role bot harus di atas role yang dibagikan (Server Settings > Roles). Role admin atau moderasi dan pesan sticky ditolak. Reaction saat bot mati tidak diproses, jadi member perlu mengulanginya.
+7. Reaction role: ketik `/reactionrole tambah`, lalu isi pesan, emote, dan role. Kolom pesan diisi teks (bot mengirimnya sebagai pesan baru di channel itu) atau link pesan yang sudah ada (klik kanan pesan, **Copy Message Link**). Untuk emote lain di pesan yang sama, ulangi dengan link pesannya (maks 20 per pesan). Klik emote memberi role, mencabutnya melepas role. `/reactionrole hapus` melepas emote, role yang sudah dimiliki member tetap ada. Posisi role bot harus di atas role yang dibagikan (Server Settings > Roles). Role admin atau moderasi dan pesan sticky ditolak. Reaction saat bot mati tidak diproses, jadi member perlu mengulanginya.
 
 Hanya role di `admin_role_ids` yang bisa memakai semua fitur di atas.
 

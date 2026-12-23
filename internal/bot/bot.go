@@ -155,6 +155,7 @@ func (b *bot) postStatus(channelID string, e *discordgo.MessageEmbed, comps []di
 
 func (b *bot) onReady(s *discordgo.Session, r *discordgo.Ready) {
 	msgOpt := &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionString, Name: "pesan", Description: "Link pesan (Copy Message Link)", Required: true}
+	newMsgOpt := &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionString, Name: "pesan", Description: "Teks pesan baru, atau link pesan yang sudah ada", Required: true}
 	emoteOpt := &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionString, Name: "emote", Description: "Satu emote", Required: true}
 	cmds := []*discordgo.ApplicationCommand{
 		{Name: "status", Description: "Kelola pesan status server", Options: []*discordgo.ApplicationCommandOption{
@@ -167,7 +168,7 @@ func (b *bot) onReady(s *discordgo.Session, r *discordgo.Ready) {
 		}},
 		{Name: "reactionrole", Description: "Kelola role lewat reaction", Options: []*discordgo.ApplicationCommandOption{
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "tambah", Description: "Pasang emote yang memberi role di sebuah pesan", Options: []*discordgo.ApplicationCommandOption{
-				msgOpt, emoteOpt,
+				newMsgOpt, emoteOpt,
 				{Type: discordgo.ApplicationCommandOptionRole, Name: "role", Description: "Role yang diberikan", Required: true},
 			}},
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "hapus", Description: "Lepas emote dari sebuah pesan", Options: []*discordgo.ApplicationCommandOption{msgOpt, emoteOpt}},

@@ -167,6 +167,17 @@ func ephemeral(s *discordgo.Session, i *discordgo.InteractionCreate, text string
 	})
 }
 
+// deferReply acknowledges now; the returned func fills in the private reply later.
+func deferReply(s *discordgo.Session, i *discordgo.InteractionCreate) func(text string) {
+	_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseDeferredChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral},
+	})
+	return func(text string) {
+		_, _ = s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Content: &text})
+	}
+}
+
 // allowedDest accepts only channels of our own guild, so a forged ID cannot reach another server.
 func (b *bot) allowedDest(channelID string) bool {
 	ch, err := b.s.Channel(channelID)
@@ -198,13 +209,7 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			return
 		}
 		// The game-server check can take up to 5 s, Discord only waits 3 s: acknowledge first.
-		_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-			Type: discordgo.InteractionResponseDeferredChannelMessageWithSource,
-			Data: &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral},
-		})
-		done := func(text string) {
-			_, _ = s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Content: &text})
-		}
+		done := deferReply(s, i)
 		e, comps := statusembed.Build(b.fetch(context.Background()), b.cfg.Connects, time.Now())
 		oldCh, oldMsg := b.st.StatusMessage()
 		if _, err := b.postStatus(i.ChannelID, e, comps); err != nil {
@@ -355,6 +360,19 @@ func (b *bot) buildMessage(title, body, image string) (*discordgo.MessageSend, e
 	return relay.BuildMessage(title, body, image, roles)
 }
 
+// attachImage has its own timeout: a picture can take longer than a status check.
+func attachImage(m *discordgo.MessageSend, url string) error {
+	if strings.TrimSpace(url) == "" {
+		return nil
+	}
+	f, err := relay.FetchImage(&http.Client{Timeout: 20 * time.Second}, url)
+	if err != nil {
+		return err
+	}
+	m.Files = []*discordgo.File{f}
+	return nil
+}
+
 // showModal opens the announcement form; t pre-fills it (empty for a blank form).
 func showModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string, t store.Template) {
 	respondModal(s, i, modalPrefix+dest, "Kirim pengumuman",
@@ -414,8 +432,14 @@ func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate, d mo
 		ephemeral(s, i, err.Error())
 		return
 	}
+	// The image can take longer than the 3 s Discord waits: acknowledge first.
+	done := deferReply(s, i)
+	if err := attachImage(m, v["image"]); err != nil {
+		done(err.Error())
+		return
+	}
 	if _, err = s.ChannelMessageSendComplex(dest, m); err != nil {
-		ephemeral(s, i, "Gagal mengirim (cek izin bot di channel tujuan): "+err.Error())
+		done("Gagal mengirim (cek izin bot di channel tujuan): " + err.Error())
 		return
 	}
 	msg := "Terkirim ke <#" + dest + ">."
@@ -427,7 +451,7 @@ func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate, d mo
 			msg += ` Template "` + name + `" disimpan.`
 		}
 	}
-	ephemeral(s, i, msg)
+	done(msg)
 }
 
 func (b *bot) onTplModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string, v map[string]string) {

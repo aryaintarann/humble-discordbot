@@ -25,6 +25,9 @@ func (b *bot) announce(online bool) {
 		}
 		m, err := b.buildMessage(t.Title, t.Body, t.Image)
 		if err == nil {
+			if imgErr := attachImage(m, t.Image); imgErr != nil { // the notice matters more than its picture
+				log.Printf("notify %q: %v", name, imgErr)
+			}
 			_, err = b.s.ChannelMessageSendComplex(t.ChannelID, m)
 		}
 		if err != nil {

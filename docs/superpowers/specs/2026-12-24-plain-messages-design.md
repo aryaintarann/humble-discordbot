@@ -9,6 +9,6 @@
 2. Menu pilih role sebelum form: tidak bisa salah ketik, tetapi langkah bertambah dan posisi tag tetap.
 3. Admin menulis `<@&ID>`: kode paling sedikit, tetapi merepotkan admin.
 
-**Revisi:** form Discord tidak memunculkan saran nama saat mengetik `@`, jadi form juga punya menu pilih role; tag pilihan ditaruh di bawah isi. Gambar dikirim lewat embed yang hanya berisi gambar supaya link tidak terlihat.
+**Revisi:** form Discord tidak memunculkan saran nama saat mengetik `@`, jadi form juga punya menu pilih role; tag pilihan ditaruh di bawah isi. Gambar diunduh bot lalu dikirim sebagai lampiran, supaya tanpa link dan tanpa embed.
 
 **Aturan:** maksimal 2.000 karakter setelah tag diubah. Warna, logo, dan `logo_url` dihapus; nilai lama di file diabaikan. Pesan status dan panel admin tetap embed.

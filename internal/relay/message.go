@@ -54,6 +54,7 @@ func tagRoles(text string, roles []*discordgo.Role) string {
 }
 
 // BuildMessage errors are Indonesian sentences that are safe to show the admin.
+// The image is only checked here; FetchImage attaches it when the message is sent.
 func BuildMessage(title, body, imageURL string, roles []*discordgo.Role) (*discordgo.MessageSend, error) {
 	title, body, imageURL = strings.TrimSpace(title), strings.TrimSpace(body), strings.TrimSpace(imageURL)
 	if title == "" {
@@ -63,20 +64,14 @@ func BuildMessage(title, body, imageURL string, roles []*discordgo.Role) (*disco
 		return nil, errors.New("Isi pesan tidak boleh kosong.")
 	}
 	content := tagRoles("# "+title+"\n"+body, roles)
-	var embeds []*discordgo.MessageEmbed
-	if imageURL != "" {
-		if !strings.HasPrefix(imageURL, "https://") {
-			return nil, errors.New("Link gambar harus diawali https://.")
-		}
-		// An embed holding only the image shows the picture without its link in the text.
-		embeds = []*discordgo.MessageEmbed{{Image: &discordgo.MessageEmbedImage{URL: imageURL}}}
+	if imageURL != "" && !strings.HasPrefix(imageURL, "https://") {
+		return nil, errors.New("Link gambar harus diawali https://.")
 	}
 	if n := utf8.RuneCountInString(content); n > maxContent {
 		return nil, fmt.Errorf("Pesan terlalu panjang: %d dari maksimal %d karakter (termasuk judul dan tag role).", n, maxContent)
 	}
 	return &discordgo.MessageSend{
 		Content: content,
-		Embeds:  embeds,
 		AllowedMentions: &discordgo.MessageAllowedMentions{
 			Parse: []discordgo.AllowedMentionType{discordgo.AllowedMentionTypeRoles, discordgo.AllowedMentionTypeEveryone},
 		},

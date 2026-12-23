@@ -89,6 +89,7 @@ func (b *bot) onRawEvent(s *discordgo.Session, e *discordgo.Event) {
 	}
 	var raw struct {
 		ID     string                    `json:"id"`
+		AppID  string                    `json:"application_id"`
 		Token  string                    `json:"token"`
 		Type   discordgo.InteractionType `json:"type"`
 		Member *discordgo.Member         `json:"member"`
@@ -101,7 +102,7 @@ func (b *bot) onRawEvent(s *discordgo.Session, e *discordgo.Event) {
 	if raw.Type != discordgo.InteractionModalSubmit {
 		return
 	}
-	i := &discordgo.InteractionCreate{Interaction: &discordgo.Interaction{ID: raw.ID, Token: raw.Token, Type: raw.Type, Member: raw.Member}}
+	i := &discordgo.InteractionCreate{Interaction: &discordgo.Interaction{ID: raw.ID, AppID: raw.AppID, Token: raw.Token, Type: raw.Type, Member: raw.Member}}
 	if !auth.IsAdmin(i.Member, b.cfg.AdminRoleIDs) {
 		ephemeral(s, i, noPermission)
 		return

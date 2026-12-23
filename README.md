@@ -32,7 +32,7 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 1. Jalankan `/panel` di channel admin, lalu `/status add` di channel status.
 2. Admin klik **Kirim pengumuman**, pilih tujuan, isi form.
 3. Tujuan dipilih langsung dari daftar channel Discord, tanpa setup di config.
-   Tag role: tulis `@NamaRole` di judul atau isi (nama persis, huruf besar/kecil bebas). `@everyone` dan `@here` juga mem-ping. Total pesan maksimal 2.000 karakter.
+   Tag role: pilih di menu **Tag role** (tag muncul di bawah isi), atau tulis `@NamaRole` di judul atau isi (nama persis, huruf besar/kecil bebas). `@everyone` dan `@here` juga mem-ping. Total pesan maksimal 2.000 karakter.
 4. Template: klik **Kelola template** di panel untuk melihat daftar, **Tambah**, atau **Hapus** (nama yang sama menimpa). Saat kirim pengumuman, pilih template di menu bawah channel picker, form terisi otomatis dan bisa diedit. Kolom **Simpan sebagai template** di form kirim tetap bisa dipakai sebagai jalan pintas. Maksimal 25, tersimpan di `data/state.json`.
 
 5. Notifikasi server: **Kelola template** lalu **Notifikasi server**, pilih template untuk server hidup dan mati. Pesan dikirim ke channel milik template. Role yang ditag di template kena ping setiap kali notifikasi terkirim.

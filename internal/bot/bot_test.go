@@ -3,8 +3,6 @@ package bot
 import (
 	"encoding/json"
 	"testing"
-
-	"github.com/bwmarrin/discordgo"
 )
 
 func TestDestinationFromCustomID(t *testing.T) {
@@ -26,16 +24,28 @@ func TestDestinationFromCustomID(t *testing.T) {
 	}
 }
 
-func TestModalValuesReadsEveryInput(t *testing.T) {
+func TestModalValues(t *testing.T) {
 	raw := `{"custom_id":"relay_modal:1","components":[
-	 {"type":1,"components":[{"type":4,"custom_id":"title","value":"Halo"}]},
-	 {"type":1,"components":[{"type":4,"custom_id":"body","value":"Isi"}]}]}`
-	var d discordgo.ModalSubmitInteractionData
+	 {"type":18,"component":{"type":4,"custom_id":"title","value":"Halo"}},
+	 {"type":18,"component":{"type":4,"custom_id":"body","value":"Isi"}},
+	 {"type":18,"component":{"type":6,"custom_id":"roles","values":["7","99"]}}]}`
+	var d modalData
 	if err := json.Unmarshal([]byte(raw), &d); err != nil {
 		t.Fatal(err)
 	}
-	v := modalValues(d)
-	if v["title"] != "Halo" || v["body"] != "Isi" {
-		t.Fatalf("got %v", v)
+	v := d.values("99")
+	if d.CustomID != "relay_modal:1" || v["title"] != "Halo" || v["body"] != "Isi\n<@&7> @everyone" {
+		t.Fatalf("got %q %v", d.CustomID, v)
+	}
+}
+
+func TestRoleFieldJSON(t *testing.T) {
+	b, err := json.Marshal(roleField())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"component":{"custom_id":"roles","max_values":10,"min_values":0,"placeholder":"Pilih role yang di-ping","required":false,"type":6},"label":"Tag role (opsional)","type":18}`
+	if string(b) != want {
+		t.Fatalf("got %s", b)
 	}
 }

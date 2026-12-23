@@ -63,17 +63,20 @@ func BuildMessage(title, body, imageURL string, roles []*discordgo.Role) (*disco
 		return nil, errors.New("Isi pesan tidak boleh kosong.")
 	}
 	content := tagRoles("# "+title+"\n"+body, roles)
+	var embeds []*discordgo.MessageEmbed
 	if imageURL != "" {
 		if !strings.HasPrefix(imageURL, "https://") {
 			return nil, errors.New("Link gambar harus diawali https://.")
 		}
-		content += "\n" + imageURL
+		// An embed holding only the image shows the picture without its link in the text.
+		embeds = []*discordgo.MessageEmbed{{Image: &discordgo.MessageEmbedImage{URL: imageURL}}}
 	}
 	if n := utf8.RuneCountInString(content); n > maxContent {
-		return nil, fmt.Errorf("Pesan terlalu panjang: %d dari maksimal %d karakter (termasuk judul, tag role, dan link gambar).", n, maxContent)
+		return nil, fmt.Errorf("Pesan terlalu panjang: %d dari maksimal %d karakter (termasuk judul dan tag role).", n, maxContent)
 	}
 	return &discordgo.MessageSend{
 		Content: content,
+		Embeds:  embeds,
 		AllowedMentions: &discordgo.MessageAllowedMentions{
 			Parse: []discordgo.AllowedMentionType{discordgo.AllowedMentionTypeRoles, discordgo.AllowedMentionTypeEveryone},
 		},

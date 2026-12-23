@@ -33,6 +33,8 @@ const (
 	modalTplPre = "tpl_modal:"
 	modalPrefix = "relay_modal:"
 	embedEvery  = 60 * time.Second
+
+	noPermission = "Kamu tidak punya izin untuk ini."
 )
 
 func destinationFromCustomID(id string) (string, bool) {
@@ -61,6 +63,7 @@ func Run(ctx context.Context, token string, cfg config.Config, st *store.Store) 
 	b := &bot{s: s, cfg: cfg, st: st, hc: &http.Client{Timeout: 5 * time.Second}}
 	s.AddHandler(b.onReady)
 	s.AddHandler(b.onInteraction)
+	s.AddHandler(b.onRawEvent)
 	if err := s.Open(); err != nil {
 		return err
 	}
@@ -171,9 +174,12 @@ func (b *bot) allowedDest(channelID string) bool {
 }
 
 func (b *bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	if i.Type == discordgo.InteractionModalSubmit {
+		return // handled, with its own admin check, in onRawEvent
+	}
 	// Every admin feature is checked here, on every step, not only when the button is shown.
 	if !auth.IsAdmin(i.Member, b.cfg.AdminRoleIDs) {
-		ephemeral(s, i, "Kamu tidak punya izin untuk ini.")
+		ephemeral(s, i, noPermission)
 		return
 	}
 	switch i.Type {
@@ -181,8 +187,6 @@ func (b *bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		b.onCommand(s, i)
 	case discordgo.InteractionMessageComponent:
 		b.onComponent(s, i)
-	case discordgo.InteractionModalSubmit:
-		b.onModal(s, i)
 	}
 }
 
@@ -353,23 +357,13 @@ func (b *bot) buildMessage(title, body, image string) (*discordgo.MessageSend, e
 
 // showModal opens the announcement form; t pre-fills it (empty for a blank form).
 func showModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string, t store.Template) {
-	input := func(id, label string, style discordgo.TextInputStyle, required bool, max int, value string) discordgo.MessageComponent {
-		return discordgo.ActionsRow{Components: []discordgo.MessageComponent{
-			discordgo.TextInput{CustomID: id, Label: label, Style: style, Required: required, MaxLength: max, Value: value},
-		}}
-	}
-	_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-		Type: discordgo.InteractionResponseModal,
-		Data: &discordgo.InteractionResponseData{
-			CustomID: modalPrefix + dest, Title: "Kirim pengumuman",
-			Components: []discordgo.MessageComponent{
-				input("title", "Judul", discordgo.TextInputShort, true, 256, t.Title),
-				input("body", "Isi pesan", discordgo.TextInputParagraph, true, 4000, t.Body),
-				input("image", "Link gambar https (opsional)", discordgo.TextInputShort, false, 500, t.Image),
-				input("tpl", "Simpan sebagai template (nama, opsional)", discordgo.TextInputShort, false, 100, ""),
-			},
-		},
-	})
+	respondModal(s, i, modalPrefix+dest, "Kirim pengumuman",
+		textField("title", "Judul", discordgo.TextInputShort, true, 256, t.Title),
+		textField("body", "Isi pesan", discordgo.TextInputParagraph, true, 4000, t.Body),
+		roleField(),
+		textField("image", "Link gambar https (opsional)", discordgo.TextInputShort, false, 500, t.Image),
+		textField("tpl", "Simpan sebagai template (nama, opsional)", discordgo.TextInputShort, false, 100, ""),
+	)
 }
 
 // manageView lists the saved templates with Tambah / Hapus buttons.
@@ -395,45 +389,18 @@ func (b *bot) manageView() *discordgo.InteractionResponseData {
 }
 
 func showTplModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string) {
-	input := func(id, label string, style discordgo.TextInputStyle, required bool, max int) discordgo.MessageComponent {
-		return discordgo.ActionsRow{Components: []discordgo.MessageComponent{
-			discordgo.TextInput{CustomID: id, Label: label, Style: style, Required: required, MaxLength: max},
-		}}
-	}
-	_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-		Type: discordgo.InteractionResponseModal,
-		Data: &discordgo.InteractionResponseData{
-			CustomID: modalTplPre + dest, Title: "Tambah template",
-			Components: []discordgo.MessageComponent{
-				input("name", "Nama template (nama sama = timpa)", discordgo.TextInputShort, true, 100),
-				input("title", "Judul", discordgo.TextInputShort, true, 256),
-				input("body", "Isi pesan", discordgo.TextInputParagraph, true, 4000),
-				input("image", "Link gambar https (opsional)", discordgo.TextInputShort, false, 500),
-			},
-		},
-	})
+	respondModal(s, i, modalTplPre+dest, "Tambah template",
+		textField("name", "Nama template (nama sama = timpa)", discordgo.TextInputShort, true, 100, ""),
+		textField("title", "Judul", discordgo.TextInputShort, true, 256, ""),
+		textField("body", "Isi pesan", discordgo.TextInputParagraph, true, 4000, ""),
+		roleField(),
+		textField("image", "Link gambar https (opsional)", discordgo.TextInputShort, false, 500, ""),
+	)
 }
 
-func modalValues(d discordgo.ModalSubmitInteractionData) map[string]string {
-	v := map[string]string{}
-	for _, row := range d.Components {
-		r, ok := row.(*discordgo.ActionsRow)
-		if !ok {
-			continue
-		}
-		for _, c := range r.Components {
-			if t, ok := c.(*discordgo.TextInput); ok {
-				v[t.CustomID] = t.Value
-			}
-		}
-	}
-	return v
-}
-
-func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	d := i.ModalSubmitData()
+func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate, d modalData) {
 	if dest, ok := strings.CutPrefix(d.CustomID, modalTplPre); ok {
-		b.onTplModal(s, i, dest, modalValues(d))
+		b.onTplModal(s, i, dest, d.values(b.cfg.GuildID))
 		return
 	}
 	dest, ok := destinationFromCustomID(d.CustomID)
@@ -441,7 +408,7 @@ func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		ephemeral(s, i, "Tujuan tidak valid.")
 		return
 	}
-	v := modalValues(d)
+	v := d.values(b.cfg.GuildID)
 	m, err := b.buildMessage(v["title"], v["body"], v["image"])
 	if err != nil {
 		ephemeral(s, i, err.Error())

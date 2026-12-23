@@ -35,7 +35,7 @@ func TestBuildMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "# Judul\nIsi <@&3>\nhttps://x.test/@Warga/a.png"; m.Content != want || len(m.Embeds) != 0 {
+	if want := "# Judul\nIsi <@&3>"; m.Content != want || len(m.Embeds) != 1 || m.Embeds[0].Image.URL != "https://x.test/@Warga/a.png" {
 		t.Fatalf("got %q embeds=%d", m.Content, len(m.Embeds))
 	}
 	if p := m.AllowedMentions.Parse; len(p) != 2 || p[0] != "roles" || p[1] != "everyone" {

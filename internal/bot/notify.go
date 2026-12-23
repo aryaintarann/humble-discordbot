@@ -4,8 +4,6 @@ import (
 	"log"
 
 	"github.com/bwmarrin/discordgo"
-
-	"humblebot/internal/relay"
 )
 
 const (
@@ -25,12 +23,9 @@ func (b *bot) announce(online bool) {
 		if t.Name != name {
 			continue
 		}
-		e, err := relay.BuildEmbed(t.Title, t.Body, t.Colour, t.Image)
+		m, err := b.buildMessage(t.Title, t.Body, t.Image)
 		if err == nil {
-			relay.WithBrand(e, b.cfg.LogoURL)
-			_, err = b.s.ChannelMessageSendComplex(t.ChannelID, &discordgo.MessageSend{
-				Embeds: []*discordgo.MessageEmbed{e}, AllowedMentions: &discordgo.MessageAllowedMentions{},
-			})
+			_, err = b.s.ChannelMessageSendComplex(t.ChannelID, m)
 		}
 		if err != nil {
 			log.Printf("notify %q: %v", name, err)

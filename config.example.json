@@ -1,6 +1,5 @@
 {
   "server_url": "http://YOUR_SERVER_IP:50512",
-  "logo_url": "https://raw.githubusercontent.com/aryaintarann/humble-discordbot/main/assets/logo.png",
   "connects": [
     {"label": "Server 1", "url": "https://cfx.re/join/xxxxxx"},
     {"label": "Server 2", "url": "https://cfx.re/join/yyyyyy"}

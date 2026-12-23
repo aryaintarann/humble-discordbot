@@ -4,13 +4,13 @@ Bot Discord ringan (Go) untuk Humble Roleplay:
 
 - Bio bot: `[87/128] on Humble Roleplay`, atau `Server offline`.
 - `/status add`: pesan status permanen yang di-edit tiap menit.
-- `/panel`: panel tombol untuk admin mengirim embed ke channel tujuan.
+- `/panel`: panel tombol untuk admin mengirim pesan ke channel tujuan.
 
 ## 1. Buat bot di Discord
 
 1. Buka https://discord.com/developers/applications, buat aplikasi baru, lalu tab **Bot**, salin token.
 2. Tidak perlu mengaktifkan Privileged Intent apa pun.
-3. Undang bot lewat OAuth2 URL Generator: scope `bot` dan `applications.commands`; izin **Send Messages** dan **Embed Links**.
+3. Undang bot lewat OAuth2 URL Generator: scope `bot` dan `applications.commands`; izin **Send Messages**, **Embed Links**, dan **Mention @everyone, @here, and All Roles** (supaya tag role benar-benar mem-ping).
 4. Pastikan bot punya akses Send Messages di semua channel tujuan dan di channel status.
 
 ## 2. Jalankan dengan Docker (di VPS)
@@ -32,9 +32,10 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 1. Jalankan `/panel` di channel admin, lalu `/status add` di channel status.
 2. Admin klik **Kirim pengumuman**, pilih tujuan, isi form.
 3. Tujuan dipilih langsung dari daftar channel Discord, tanpa setup di config.
+   Tag role: tulis `@NamaRole` di judul atau isi (nama persis, huruf besar/kecil bebas). `@everyone` dan `@here` juga mem-ping. Total pesan maksimal 2.000 karakter.
 4. Template: klik **Kelola template** di panel untuk melihat daftar, **Tambah**, atau **Hapus** (nama yang sama menimpa). Saat kirim pengumuman, pilih template di menu bawah channel picker, form terisi otomatis dan bisa diedit. Kolom **Simpan sebagai template** di form kirim tetap bisa dipakai sebagai jalan pintas. Maksimal 25, tersimpan di `data/state.json`.
 
-5. Notifikasi server: **Kelola template** lalu **Notifikasi server**, pilih template untuk server hidup dan mati. Pesan dikirim ke channel milik template.
+5. Notifikasi server: **Kelola template** lalu **Notifikasi server**, pilih template untuk server hidup dan mati. Pesan dikirim ke channel milik template. Role yang ditag di template kena ping setiap kali notifikasi terkirim.
 
 Hanya role di `admin_role_ids` yang bisa memakai semua fitur di atas.
 

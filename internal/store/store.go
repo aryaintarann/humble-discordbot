@@ -18,7 +18,6 @@ type Template struct {
 	ChannelID string `json:"channel_id"`
 	Title     string `json:"title"`
 	Body      string `json:"body"`
-	Colour    string `json:"colour"`
 	Image     string `json:"image"`
 }
 

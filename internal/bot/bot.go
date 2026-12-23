@@ -217,7 +217,7 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			target = i.ChannelID
 		}
 		_, err := s.ChannelMessageSendComplex(target, &discordgo.MessageSend{
-			Embeds: []*discordgo.MessageEmbed{{Title: "Kirim pengumuman", Description: "Klik tombol di bawah untuk mengirim embed ke channel tujuan.", Color: 0x5865F2}},
+			Embeds: []*discordgo.MessageEmbed{{Title: "Kirim pengumuman", Description: "Klik tombol di bawah untuk mengirim pesan ke channel tujuan.", Color: 0x5865F2}},
 			Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
 				discordgo.Button{Label: "Kirim pengumuman", Style: discordgo.PrimaryButton, CustomID: btnOpen},
 				discordgo.Button{Label: "Kelola template", Style: discordgo.SecondaryButton, CustomID: btnManage},
@@ -342,6 +342,15 @@ func (b *bot) onComponent(s *discordgo.Session, i *discordgo.InteractionCreate) 
 	}
 }
 
+// buildMessage loads the current roles so @RoleName in the text can ping.
+func (b *bot) buildMessage(title, body, image string) (*discordgo.MessageSend, error) {
+	roles, err := b.s.GuildRoles(b.cfg.GuildID)
+	if err != nil {
+		return nil, fmt.Errorf("Gagal mengambil daftar role: %w", err)
+	}
+	return relay.BuildMessage(title, body, image, roles)
+}
+
 // showModal opens the announcement form; t pre-fills it (empty for a blank form).
 func showModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string, t store.Template) {
 	input := func(id, label string, style discordgo.TextInputStyle, required bool, max int, value string) discordgo.MessageComponent {
@@ -356,7 +365,6 @@ func showModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest string
 			Components: []discordgo.MessageComponent{
 				input("title", "Judul", discordgo.TextInputShort, true, 256, t.Title),
 				input("body", "Isi pesan", discordgo.TextInputParagraph, true, 4000, t.Body),
-				input("colour", "Warna (#RRGGBB, opsional)", discordgo.TextInputShort, false, 7, t.Colour),
 				input("image", "Link gambar https (opsional)", discordgo.TextInputShort, false, 500, t.Image),
 				input("tpl", "Simpan sebagai template (nama, opsional)", discordgo.TextInputShort, false, 100, ""),
 			},
@@ -400,7 +408,6 @@ func showTplModal(s *discordgo.Session, i *discordgo.InteractionCreate, dest str
 				input("name", "Nama template (nama sama = timpa)", discordgo.TextInputShort, true, 100),
 				input("title", "Judul", discordgo.TextInputShort, true, 256),
 				input("body", "Isi pesan", discordgo.TextInputParagraph, true, 4000),
-				input("colour", "Warna (#RRGGBB, opsional)", discordgo.TextInputShort, false, 7),
 				input("image", "Link gambar https (opsional)", discordgo.TextInputShort, false, 500),
 			},
 		},
@@ -435,22 +442,18 @@ func (b *bot) onModal(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		return
 	}
 	v := modalValues(d)
-	e, err := relay.BuildEmbed(v["title"], v["body"], v["colour"], v["image"])
+	m, err := b.buildMessage(v["title"], v["body"], v["image"])
 	if err != nil {
 		ephemeral(s, i, err.Error())
 		return
 	}
-	relay.WithBrand(e, b.cfg.LogoURL)
-	_, err = s.ChannelMessageSendComplex(dest, &discordgo.MessageSend{
-		Embeds: []*discordgo.MessageEmbed{e}, AllowedMentions: &discordgo.MessageAllowedMentions{},
-	})
-	if err != nil {
+	if _, err = s.ChannelMessageSendComplex(dest, m); err != nil {
 		ephemeral(s, i, "Gagal mengirim (cek izin bot di channel tujuan): "+err.Error())
 		return
 	}
 	msg := "Terkirim ke <#" + dest + ">."
 	if name := strings.TrimSpace(v["tpl"]); name != "" {
-		t := store.Template{Name: name, ChannelID: dest, Title: v["title"], Body: v["body"], Colour: v["colour"], Image: v["image"]}
+		t := store.Template{Name: name, ChannelID: dest, Title: v["title"], Body: v["body"], Image: v["image"]}
 		if err := b.st.SaveTemplate(t); err != nil {
 			msg += " Template gagal disimpan: " + err.Error()
 		} else {
@@ -466,11 +469,11 @@ func (b *bot) onTplModal(s *discordgo.Session, i *discordgo.InteractionCreate, d
 		ephemeral(s, i, "Nama atau tujuan tidak valid.")
 		return
 	}
-	if _, err := relay.BuildEmbed(v["title"], v["body"], v["colour"], v["image"]); err != nil {
+	if _, err := b.buildMessage(v["title"], v["body"], v["image"]); err != nil {
 		ephemeral(s, i, err.Error()) // same checks as sending, so a saved template always works
 		return
 	}
-	t := store.Template{Name: name, ChannelID: dest, Title: v["title"], Body: v["body"], Colour: v["colour"], Image: v["image"]}
+	t := store.Template{Name: name, ChannelID: dest, Title: v["title"], Body: v["body"], Image: v["image"]}
 	if err := b.st.SaveTemplate(t); err != nil {
 		ephemeral(s, i, "Gagal menyimpan: "+err.Error())
 		return

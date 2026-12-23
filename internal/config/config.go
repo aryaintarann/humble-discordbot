@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 )
 
 // Link is one Connect button on the status panel.
@@ -16,14 +15,13 @@ type Link struct {
 }
 
 type Config struct {
-	Connects       []Link        `json:"connects"`
-	ServerURL      string        `json:"server_url"`
-	LogoURL        string        `json:"logo_url"`
-	ConnectURL     string        `json:"connect_url"`
-	GuildID        string        `json:"guild_id"`
-	PanelChannelID string        `json:"panel_channel_id"`
-	AdminRoleIDs   []string      `json:"admin_role_ids"`
-	PollSeconds    int           `json:"poll_seconds"`
+	Connects       []Link   `json:"connects"`
+	ServerURL      string   `json:"server_url"`
+	ConnectURL     string   `json:"connect_url"`
+	GuildID        string   `json:"guild_id"`
+	PanelChannelID string   `json:"panel_channel_id"`
+	AdminRoleIDs   []string `json:"admin_role_ids"`
+	PollSeconds    int      `json:"poll_seconds"`
 }
 
 func Load(path string) (Config, error) {
@@ -37,9 +35,6 @@ func Load(path string) (Config, error) {
 	}
 	if c.ServerURL == "" || c.GuildID == "" {
 		return c, errors.New("config: server_url and guild_id are required")
-	}
-	if c.LogoURL != "" && !strings.HasPrefix(c.LogoURL, "https://") {
-		return c, errors.New("config: logo_url must start with https://")
 	}
 	if len(c.Connects) == 0 && c.ConnectURL != "" { // old single-button config
 		c.Connects = []Link{{Label: "Connect", URL: c.ConnectURL}}

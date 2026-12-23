@@ -6,12 +6,13 @@ Bot Discord ringan (Go) untuk Humble Roleplay:
 - `/status add`: pesan status permanen yang di-edit tiap menit.
 - `/panel`: panel tombol untuk admin mengirim pesan ke channel tujuan.
 - `/sticky set`: pesan yang selalu berada paling bawah di sebuah channel.
+- `/reactionrole tambah`: member mendapat role dengan klik emote di sebuah pesan.
 
 ## 1. Buat bot di Discord
 
 1. Buka https://discord.com/developers/applications, buat aplikasi baru, lalu tab **Bot**, salin token.
 2. Tidak perlu mengaktifkan Privileged Intent apa pun.
-3. Undang bot lewat OAuth2 URL Generator: scope `bot` dan `applications.commands`; izin **View Channels**, **Send Messages**, **Embed Links**, **Attach Files** (untuk gambar), dan **Mention @everyone, @here, and All Roles** (supaya tag role benar-benar mem-ping).
+3. Undang bot lewat OAuth2 URL Generator: scope `bot` dan `applications.commands`; izin **View Channels**, **Send Messages**, **Embed Links**, **Attach Files** (untuk gambar), **Manage Roles**, **Add Reactions**, **Read Message History** (untuk reaction role), dan **Mention @everyone, @here, and All Roles** (supaya tag role benar-benar mem-ping).
 4. Pastikan bot punya akses Send Messages di semua channel tujuan dan di channel status.
 
 ## 2. Jalankan dengan Docker (di VPS)
@@ -41,6 +42,8 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 5. Notifikasi server: **Kelola template** lalu **Notifikasi server**, pilih template untuk server hidup dan mati. Pesan dikirim ke channel milik template. Role yang ditag di template kena ping setiap kali notifikasi terkirim.
 
 6. Sticky: ketik `/sticky set` di channel tujuan, lalu isi form. Ketik lagi untuk mengedit, `/sticky hapus` untuk menghapus. Satu sticky per channel, jumlah channel tidak dibatasi. Sticky turun sekitar 5 detik setelah ada chat baru. Tag role tampil tetapi tidak mem-ping. Link gambar harus tetap aktif: kalau mati, sticky berikutnya terkirim tanpa gambar.
+
+7. Reaction role: klik kanan pesan, **Copy Message Link**, lalu ketik `/reactionrole tambah` dan isi link, emote, dan role. Ulangi untuk emote lain (maks 20 per pesan). Klik emote memberi role, mencabutnya melepas role. `/reactionrole hapus` melepas emote, role yang sudah dimiliki member tetap ada. Posisi role bot harus di atas role yang dibagikan (Server Settings > Roles). Role admin atau moderasi dan pesan sticky ditolak. Reaction saat bot mati tidak diproses, jadi member perlu mengulanginya.
 
 Hanya role di `admin_role_ids` yang bisa memakai semua fitur di atas.
 

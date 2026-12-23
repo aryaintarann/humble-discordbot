@@ -1,4 +1,4 @@
-// Package store persists the status message ID, saved announcement templates and sticky messages.
+// Package store persists the status message ID, saved announcement templates, sticky messages and reaction roles.
 package store
 
 import (
@@ -37,6 +37,8 @@ type data struct {
 	NotifyDown      string     `json:"notify_down"` // template name, "" = off
 
 	Stickies map[string]Sticky `json:"stickies"` // by channel ID
+
+	ReactionRoles map[string]map[string]string `json:"reaction_roles"` // message ID -> emoji -> role ID
 }
 
 type Store struct {
@@ -161,4 +163,37 @@ func (s *Store) DeleteSticky(channelID string) error {
 	defer s.mu.Unlock()
 	delete(s.d.Stickies, channelID)
 	return s.persist()
+}
+
+func (s *Store) ReactionRole(messageID, emoji string) (roleID string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	roleID, ok = s.d.ReactionRoles[messageID][emoji]
+	return roleID, ok
+}
+
+func (s *Store) SetReactionRole(messageID, emoji, roleID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.d.ReactionRoles == nil {
+		s.d.ReactionRoles = map[string]map[string]string{}
+	}
+	if s.d.ReactionRoles[messageID] == nil {
+		s.d.ReactionRoles[messageID] = map[string]string{}
+	}
+	s.d.ReactionRoles[messageID][emoji] = roleID
+	return s.persist()
+}
+
+func (s *Store) DeleteReactionRole(messageID, emoji string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.d.ReactionRoles[messageID][emoji]; !ok {
+		return false, nil
+	}
+	delete(s.d.ReactionRoles[messageID], emoji)
+	if len(s.d.ReactionRoles[messageID]) == 0 {
+		delete(s.d.ReactionRoles, messageID)
+	}
+	return true, s.persist()
 }

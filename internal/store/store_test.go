@@ -110,3 +110,29 @@ func TestStickiesPersistPerChannel(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestReactionRolesPersist(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state.json")
+	s, _ := Load(p)
+	for _, v := range [][2]string{{"a", "1"}, {"b", "2"}, {"a", "3"}} { // same emoji replaces the role
+		if err := s.SetReactionRole("m", v[0], v[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ok, err := s.DeleteReactionRole("m", "b"); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if ok, _ := s.DeleteReactionRole("x", "b"); ok {
+		t.Fatal("deleting an unknown pair must report false")
+	}
+	s, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if role, ok := s.ReactionRole("m", "a"); !ok || role != "3" {
+		t.Fatalf("got %q", role)
+	}
+	if _, ok := s.ReactionRole("m", "b"); ok {
+		t.Fatal("b must be gone")
+	}
+}

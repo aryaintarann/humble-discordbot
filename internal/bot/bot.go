@@ -61,13 +61,15 @@ func Run(ctx context.Context, token string, cfg config.Config, st *store.Store) 
 		return err
 	}
 	// Guild messages only tell the sticky that a chat arrived; their text is not needed. No state is used, so skip every cache to save RAM.
-	s.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages
+	s.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages | discordgo.IntentsGuildMessageReactions
 	s.StateEnabled = false
 	b := &bot{s: s, cfg: cfg, st: st, hc: &http.Client{Timeout: 5 * time.Second}}
 	s.AddHandler(b.onReady)
 	s.AddHandler(b.onInteraction)
 	s.AddHandler(b.onRawEvent)
 	s.AddHandler(b.onMessage)
+	s.AddHandler(b.onReactionAdd)
+	s.AddHandler(b.onReactionRemove)
 	if err := s.Open(); err != nil {
 		return err
 	}
@@ -152,6 +154,8 @@ func (b *bot) postStatus(channelID string, e *discordgo.MessageEmbed, comps []di
 }
 
 func (b *bot) onReady(s *discordgo.Session, r *discordgo.Ready) {
+	msgOpt := &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionString, Name: "pesan", Description: "Link pesan (Copy Message Link)", Required: true}
+	emoteOpt := &discordgo.ApplicationCommandOption{Type: discordgo.ApplicationCommandOptionString, Name: "emote", Description: "Satu emote", Required: true}
 	cmds := []*discordgo.ApplicationCommand{
 		{Name: "status", Description: "Kelola pesan status server", Options: []*discordgo.ApplicationCommandOption{
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "add", Description: "Pasang pesan status permanen di channel ini"},
@@ -160,6 +164,13 @@ func (b *bot) onReady(s *discordgo.Session, r *discordgo.Ready) {
 		{Name: "sticky", Description: "Kelola sticky message di channel ini", Options: []*discordgo.ApplicationCommandOption{
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "set", Description: "Pasang atau edit sticky di channel ini"},
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "hapus", Description: "Hapus sticky di channel ini"},
+		}},
+		{Name: "reactionrole", Description: "Kelola role lewat reaction", Options: []*discordgo.ApplicationCommandOption{
+			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "tambah", Description: "Pasang emote yang memberi role di sebuah pesan", Options: []*discordgo.ApplicationCommandOption{
+				msgOpt, emoteOpt,
+				{Type: discordgo.ApplicationCommandOptionRole, Name: "role", Description: "Role yang diberikan", Required: true},
+			}},
+			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "hapus", Description: "Lepas emote dari sebuah pesan", Options: []*discordgo.ApplicationCommandOption{msgOpt, emoteOpt}},
 		}},
 	}
 	if _, err := s.ApplicationCommandBulkOverwrite(r.User.ID, b.cfg.GuildID, cmds); err != nil {
@@ -231,6 +242,10 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	case "sticky":
 		if len(d.Options) > 0 {
 			b.onStickyCommand(s, i, d.Options[0].Name)
+		}
+	case "reactionrole":
+		if len(d.Options) > 0 {
+			b.onReactionRoleCommand(s, i, d.Options[0])
 		}
 	case "panel":
 		target := b.cfg.PanelChannelID

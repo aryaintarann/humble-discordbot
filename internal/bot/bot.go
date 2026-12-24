@@ -52,7 +52,8 @@ type bot struct {
 	st  *store.Store
 	hc  *http.Client
 
-	stickies sync.Map // channel ID -> *stickyChan
+	stickies sync.Map   // channel ID -> *stickyChan
+	ticketMu sync.Mutex // one open or close at a time, so a double click cannot make two tickets
 }
 
 func Run(ctx context.Context, token string, cfg config.Config, st *store.Store) error {
@@ -173,6 +174,15 @@ func (b *bot) onReady(s *discordgo.Session, r *discordgo.Ready) {
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "test", Description: "Lihat contoh welcome, hanya terlihat olehmu"},
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "hapus", Description: "Matikan welcome"},
 		}},
+		{Name: "tiket", Description: "Kelola tiket bantuan", Options: []*discordgo.ApplicationCommandOption{
+			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "pasang", Description: "Pasang panel tiket di channel ini", Options: []*discordgo.ApplicationCommandOption{
+				{Type: discordgo.ApplicationCommandOptionRole, Name: "staff", Description: "Role yang menangani tiket", Required: true},
+				{Type: discordgo.ApplicationCommandOptionChannel, Name: "kategori", Description: "Kategori tempat tiket dibuat", Required: true,
+					ChannelTypes: []discordgo.ChannelType{discordgo.ChannelTypeGuildCategory}},
+				{Type: discordgo.ApplicationCommandOptionChannel, Name: "log", Description: "Channel transcript, sebaiknya khusus staff", Required: true,
+					ChannelTypes: []discordgo.ChannelType{discordgo.ChannelTypeGuildText}},
+			}},
+		}},
 		{Name: "reactionrole", Description: "Kelola role lewat reaction", Options: []*discordgo.ApplicationCommandOption{
 			{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "tambah", Description: "Pasang emote yang memberi role di sebuah pesan", Options: []*discordgo.ApplicationCommandOption{
 				newMsgOpt, emoteOpt,
@@ -214,6 +224,10 @@ func (b *bot) allowedDest(channelID string) bool {
 func (b *bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	if i.Type == discordgo.InteractionModalSubmit {
 		return // handled, with its own admin check, in onRawEvent
+	}
+	if isTicketButton(i) { // open to every member
+		b.onTicketButton(s, i)
+		return
 	}
 	// Every admin feature is checked here, on every step, not only when the button is shown.
 	if !auth.IsAdmin(i.Member, b.cfg.AdminRoleIDs) {
@@ -258,6 +272,10 @@ func (b *bot) onCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	case "reactionrole":
 		if len(d.Options) > 0 {
 			b.onReactionRoleCommand(s, i, d.Options[0])
+		}
+	case "tiket":
+		if len(d.Options) > 0 {
+			b.onTicketCommand(s, i, d.Options[0])
 		}
 	case "panel":
 		target := b.cfg.PanelChannelID

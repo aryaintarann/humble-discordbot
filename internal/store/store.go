@@ -1,4 +1,4 @@
-// Package store persists the status message ID, saved announcement templates, sticky messages, reaction roles and the welcome message.
+// Package store persists the status message ID, saved announcement templates, sticky messages, reaction roles, the welcome message and tickets.
 package store
 
 import (
@@ -36,6 +36,13 @@ type Welcome struct {
 	Body      string `json:"body"`
 }
 
+// TicketConfig is set by /tiket pasang; an empty CategoryID means off.
+type TicketConfig struct {
+	StaffRoleID  string `json:"staff_role_id"`
+	CategoryID   string `json:"category_id"`
+	LogChannelID string `json:"log_channel_id"`
+}
+
 type data struct {
 	StatusChannelID string     `json:"status_channel_id"`
 	StatusMessageID string     `json:"status_message_id"`
@@ -48,6 +55,9 @@ type data struct {
 	ReactionRoles map[string]map[string]string `json:"reaction_roles"` // message ID -> emoji -> role ID
 
 	Welcome Welcome `json:"welcome"`
+
+	TicketConfig TicketConfig      `json:"ticket_config"`
+	Tickets      map[string]string `json:"tickets"` // open tickets: channel ID -> user ID
 }
 
 type Store struct {
@@ -217,5 +227,54 @@ func (s *Store) SetWelcome(w Welcome) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.d.Welcome = w
+	return s.persist()
+}
+
+func (s *Store) TicketConfig() TicketConfig {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.d.TicketConfig
+}
+
+func (s *Store) SetTicketConfig(c TicketConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.d.TicketConfig = c
+	return s.persist()
+}
+
+// TicketOwner returns who opened the ticket in this channel; ok is false when the channel is not a ticket.
+func (s *Store) TicketOwner(channelID string) (userID string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	userID, ok = s.d.Tickets[channelID]
+	return userID, ok
+}
+
+func (s *Store) TicketOf(userID string) (channelID string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for ch, u := range s.d.Tickets {
+		if u == userID {
+			return ch, true
+		}
+	}
+	return "", false
+}
+
+func (s *Store) SetTicket(channelID, userID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.d.Tickets == nil {
+		s.d.Tickets = map[string]string{}
+	}
+	s.d.Tickets[channelID] = userID
+	return s.persist()
+}
+
+func (s *Store) DeleteTicket(channelID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.d.Tickets, channelID)
 	return s.persist()
 }

@@ -152,3 +152,33 @@ func TestWelcomePersists(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestTicketsPersist(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state.json")
+	s, _ := Load(p)
+	want := TicketConfig{StaffRoleID: "r", CategoryID: "k", LogChannelID: "l"}
+	if err := s.SetTicketConfig(want); err != nil {
+		t.Fatal(err)
+	}
+	for ch, u := range map[string]string{"1": "a", "2": "b"} {
+		if err := s.SetTicket(ch, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DeleteTicket("2"); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.TicketConfig(); got != want {
+		t.Fatalf("got %+v", got)
+	}
+	if ch, ok := s.TicketOf("a"); !ok || ch != "1" {
+		t.Fatalf("got %q", ch)
+	}
+	if _, ok := s.TicketOwner("2"); ok {
+		t.Fatal("2 must be gone")
+	}
+}

@@ -8,12 +8,13 @@ Bot Discord ringan (Go) untuk Humble Roleplay:
 - `/sticky set`: pesan yang selalu berada paling bawah di sebuah channel.
 - `/reactionrole tambah`: member mendapat role dengan klik emote di sebuah pesan.
 - `/welcome set`: sambutan otomatis untuk member baru.
+- `/tiket pasang`: panel tombol untuk member membuat tiket bantuan privat.
 
 ## 1. Buat bot di Discord
 
 1. Buka https://discord.com/developers/applications, buat aplikasi baru, lalu tab **Bot**, salin token.
-2. Di tab **Bot**, aktifkan **Server Members Intent** (untuk welcome). Wajib: tanpa ini Discord menolak koneksi dan seluruh bot tidak jalan (`4014: Disallowed intent(s)` di log).
-3. Undang bot lewat OAuth2 URL Generator: scope `bot` dan `applications.commands`; izin **View Channels**, **Send Messages**, **Embed Links**, **Attach Files** (untuk gambar), **Manage Roles**, **Add Reactions**, **Read Message History** (untuk reaction role), dan **Mention @everyone, @here, and All Roles** (supaya tag role benar-benar mem-ping).
+2. Di tab **Bot**, aktifkan **Server Members Intent** (untuk welcome). Wajib: tanpa ini Discord menolak koneksi dan seluruh bot tidak jalan (`4014: Disallowed intent(s)` di log). Untuk tiket, aktifkan juga **Message Content Intent**: tanpa ini transcript kosong, jadi panel tiket ditolak.
+3. Undang bot lewat OAuth2 URL Generator: scope `bot` dan `applications.commands`; izin **View Channels**, **Send Messages**, **Embed Links**, **Attach Files** (untuk gambar), **Manage Roles**, **Manage Channels** (untuk tiket), **Add Reactions**, **Read Message History** (untuk reaction role), dan **Mention @everyone, @here, and All Roles** (supaya tag role benar-benar mem-ping).
 4. Pastikan bot punya akses Send Messages di semua channel tujuan dan di channel status.
 
 ## 2. Jalankan dengan Docker (di VPS)
@@ -48,7 +49,9 @@ Ubah `data/config.json` lalu `docker compose restart`. `state.json` tersimpan di
 
 8. Welcome: ketik `/welcome set` di channel sambutan, lalu isi form. Tulis `{user}` untuk tag member baru dan `#nama-channel` untuk tag channel. `/welcome test` menampilkan contoh yang hanya terlihat olehmu, `/welcome hapus` mematikannya. Hanya ada satu welcome: `/welcome set` di channel lain memindahkannya. Hanya member baru yang kena ping. Member yang masuk saat bot mati tidak disambut.
 
-Hanya role di `admin_role_ids` yang bisa memakai semua fitur di atas.
+9. Tiket: ketik `/tiket pasang` di channel panel, lalu pilih role staff, kategori, dan channel log. Member klik **Buat tiket** dan mendapat channel yang hanya terlihat olehnya dan staff (satu tiket terbuka per member). Pembuat, staff, atau admin klik **Tutup tiket**: transcript teks dikirim ke channel log, lalu channel dihapus. File dan gambar tidak ikut tersimpan, jadi simpan dulu bukti penting. Buat channel log khusus staff. Ketik `/tiket pasang` lagi untuk mengganti pengaturan, lalu hapus panel lama.
+
+Hanya role di `admin_role_ids` yang bisa memakai semua fitur di atas, kecuali tombol tiket.
 
 ## Cek
 
